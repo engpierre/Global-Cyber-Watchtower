@@ -327,6 +327,13 @@ def main() -> int:
         <option value="BOTNET_C2">Botnet C2 (Confirmed)</option>
         <option value="ADVISORY">Advisories (Reported)</option>
       </select>
+      <select id="dateFilter" aria-label="Filter by timeframe">
+        <option value="ALL">All Dates</option>
+        <option value="24">Last 24 Hours</option>
+        <option value="72">Last 72 Hours</option>
+        <option value="168">Last 7 Days</option>
+        <option value="720">Last 30 Days</option>
+      </select>
       <input type="search" id="searchInput" placeholder="Am I affected? Search vendor, CVE, country..." aria-label="Search threats">
     </div>
 
@@ -435,16 +442,33 @@ def main() -> int:
 
     let activeProfile = "ALL";
     let activeCategory = "ALL";
+    let activeHours = "ALL";
     let searchQuery = "";
     let selectedId = null;
     let globe = null;
     let spinning = false;
 
+    const REF_NOW_MS = Math.max(Date.now(), Date.parse(DATA.generated_at_utc || "") || 0);
+    function parsePublishedMs(raw) {{
+      if (!raw) return NaN;
+      const s = String(raw).trim();
+      if (/^\\d{{4}}-\\d{{2}}-\\d{{2}}$/.test(s)) {{
+        return Date.parse(s + "T23:59:59Z");
+      }}
+      const norm = s.includes(" ") && !s.includes("T") ? s.replace(" ", "T") + "Z" : s;
+      return Date.parse(norm);
+    }}
+
     function getFiltered() {{
       const q = searchQuery.trim().toLowerCase();
+      const cutoffMs = activeHours === "ALL" ? null : (REF_NOW_MS - Number(activeHours) * 3600 * 1000);
       return (DATA.threats || []).filter(t => {{
         if (activeProfile !== "ALL" && !(t.matched_profiles || []).includes(activeProfile)) return false;
         if (activeCategory !== "ALL" && t.category !== activeCategory) return false;
+        if (cutoffMs !== null) {{
+          const ts = parsePublishedMs(t.published_at);
+          if (!Number.isFinite(ts) || ts < cutoffMs) return false;
+        }}
         if (q) {{
           const hay = `${{t.title}} ${{t.vendor}} ${{t.product}} ${{t.cve}} ${{t.country_name}} ${{t.sector}} ${{t.summary}}`.toLowerCase();
           if (!hay.includes(q)) return false;
@@ -595,6 +619,10 @@ def main() -> int:
       activeCategory = e.target.value;
       refreshView();
     }});
+    document.getElementById("dateFilter").addEventListener("change", e => {{
+      activeHours = e.target.value;
+      refreshView();
+    }});
     document.getElementById("searchInput").addEventListener("input", e => {{
       searchQuery = e.target.value;
       refreshView();
@@ -656,9 +684,11 @@ def main() -> int:
       const secBreaches = all.filter(t => t.category === "RANSOMWARE" || t.category === "SEC_8K").slice(0, 5);
       const secAdvisories = all.filter(t => t.category === "ADVISORY").slice(0, 4);
 
+      const dateSel = document.getElementById("dateFilter");
+      const dateLabel = dateSel.options[dateSel.selectedIndex].text;
       const lines = [
         `GLOBAL CYBER WATCHTOWER — EXECUTIVE TEAM BRIEF`,
-        `Profile: ${{profName}} | Generated: ${{(DATA.generated_at_utc || "").slice(0, 16).replace("T", " ")}} UTC`,
+        `Profile: ${{profName}} | Timeframe: ${{dateLabel}} | Generated: ${{(DATA.generated_at_utc || "").slice(0, 16).replace("T", " ")}} UTC`,
         `Rollup: ${{kevCnt}} CISA KEV | ${{cccsCnt}} CCCS Canada | ${{icsCnt}} CISA ICS/OT | ${{secCnt}} SEC 8-K | ${{rwCnt}} Ransomware | ${{advCnt}} Advisories`,
         `====================================================================`,
       ];
