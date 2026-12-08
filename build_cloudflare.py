@@ -53,7 +53,8 @@ def main() -> int:
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <title>Global Cyber Watchtower — Live Threat Intelligence</title>
-  <script src="https://unpkg.com/globe.gl@2.35.1/dist/globe.gl.min.js" defer></script>
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.css">
+  <script src="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js" defer></script>
   <style>
     :root {{
       color-scheme: dark;
@@ -253,6 +254,34 @@ def main() -> int:
       z-index: 5;
       backdrop-filter: blur(6px);
     }}
+    .basemap-hud {{
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      z-index: 5;
+    }}
+    .maplibregl-popup-content {{
+      background: #0c1222 !important;
+      color: #e2e8f0 !important;
+      border: 1px solid var(--control-border);
+      border-radius: 8px !important;
+      padding: 8px 10px !important;
+      font-size: 12.5px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65) !important;
+    }}
+    .maplibregl-popup-anchor-bottom .maplibregl-popup-tip {{ border-top-color: #0c1222 !important; }}
+    .maplibregl-popup-anchor-top .maplibregl-popup-tip {{ border-bottom-color: #0c1222 !important; }}
+    .maplibregl-popup-anchor-left .maplibregl-popup-tip {{ border-right-color: #0c1222 !important; }}
+    .maplibregl-popup-anchor-right .maplibregl-popup-tip {{ border-left-color: #0c1222 !important; }}
+    .maplibregl-ctrl-attrib {{
+      background: rgba(12, 18, 34, 0.78) !important;
+      color: #94a3b8 !important;
+      font-size: 11px !important;
+    }}
+    .maplibregl-ctrl-attrib a {{ color: #38bdf8 !important; }}
     .dot {{ display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; }}
     .side {{
       display: grid;
@@ -466,18 +495,23 @@ def main() -> int:
           <span><i class="dot" aria-hidden="true" style="background:#f59e0b"></i>High / Claimed</span>
           <span><i class="dot" aria-hidden="true" style="background:#38bdf8"></i>Reported</span>
         </div>
-        <div id="globeViz" role="img" aria-label="Interactive 3D globe plotting global cyber threats; use the map buttons or threat feed list to navigate without dragging"></div>
+        <div id="globeViz" role="img" aria-label="Interactive 3D globe and map with country and city labels plotting global cyber threats; use the map buttons or threat feed list to navigate without dragging"></div>
+        <div class="basemap-hud" role="group" aria-label="Basemap and projection controls">
+          <button type="button" class="active" data-bm="dark" aria-pressed="true">Dark Tactical</button>
+          <button type="button" data-bm="sat" aria-pressed="false">Satellite Hybrid</button>
+          <button type="button" data-bm="osm" aria-pressed="false">Street</button>
+          <button type="button" id="btnProj" class="active" aria-pressed="true">3D Globe</button>
+        </div>
         <div class="globe-hud" role="group" aria-label="Globe navigation controls">
           <button type="button" data-pov="ca">Canada Focus</button>
           <button type="button" data-pov="global">Global</button>
           <button type="button" data-pov="na">North America</button>
           <button type="button" data-pov="eu">Europe</button>
           <button type="button" data-pov="apac">Asia-Pacific</button>
-          <button type="button" id="btnZoomIn" aria-label="Zoom in globe">+</button>
-          <button type="button" id="btnZoomOut" aria-label="Zoom out globe">&minus;</button>
-          <button type="button" id="btnPanLeft" aria-label="Rotate globe left">&larr;</button>
-          <button type="button" id="btnPanRight" aria-label="Rotate globe right">&rarr;</button>
-          <button type="button" id="btnSpin" aria-pressed="false">Auto-Spin</button>
+          <button type="button" id="btnZoomIn" aria-label="Zoom in map">+</button>
+          <button type="button" id="btnZoomOut" aria-label="Zoom out map">&minus;</button>
+          <button type="button" id="btnPanLeft" aria-label="Pan map left">&larr;</button>
+          <button type="button" id="btnPanRight" aria-label="Pan map right">&rarr;</button>
         </div>
       </section>
 
@@ -615,8 +649,10 @@ def main() -> int:
     let searchQuery = "";
     let selectedId = null;
     let currentThreat = null;
-    let globe = null;
-    let spinning = false;
+    let map = null;
+    let mapReady = false;
+    let isGlobe = true;
+    let hoverPopup = null;
 
     const REF_NOW_MS = Math.max(Date.now(), Date.parse(DATA.generated_at_utc || "") || 0);
     function parsePublishedMs(raw) {{
@@ -729,8 +765,12 @@ def main() -> int:
       }}
 
       const reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      if (globe) {{
-        globe.pointOfView({{ lat: t.lat, lng: t.lon, altitude: 1.45 }}, reducedMotion ? 0 : 700);
+      if (map) {{
+        map.flyTo({{
+          center: [Number(t.lon), Number(t.lat)],
+          zoom: Math.max(map.getZoom(), 3.6),
+          duration: reducedMotion ? 0 : 700,
+        }});
       }}
       document.querySelectorAll(".card").forEach(c => c.classList.toggle("selected", c.dataset.id === t.id));
       if (!incidentDialog.open) {{
@@ -791,50 +831,153 @@ def main() -> int:
       }}, 400);
     }}
 
+    function buildGeoJson(list) {{
+      return {{
+        type: "FeatureCollection",
+        features: (list || []).map(t => ({{
+          type: "Feature",
+          geometry: {{ type: "Point", coordinates: [Number(t.lon), Number(t.lat)] }},
+          properties: {{
+            id: t.id,
+            title: t.title,
+            source: t.source,
+            status: t.status,
+            country_name: t.country_name,
+            severity: t.severity,
+            is_match: (t.matched_profiles || []).length > 0 ? 1 : 0,
+            color: pinColor(t),
+          }},
+        }})),
+      }};
+    }}
+
     function refreshView(shouldAnnounce = false) {{
       const list = getFiltered();
       renderStats(list);
       renderFeed(list);
-      if (globe) {{
-        globe.pointsData(list);
-        globe.ringsData(list.filter(t => t.severity === "CRITICAL" || (t.matched_profiles || []).length > 0).slice(0, 40));
+      if (map && mapReady && map.getSource("threats")) {{
+        map.getSource("threats").setData(buildGeoJson(list));
       }}
       if (shouldAnnounce) announceCount(list.length);
     }}
 
     function initGlobe() {{
       const container = document.getElementById("globeViz");
-      if (typeof Globe === "undefined") {{
+      if (typeof maplibregl === "undefined") {{
         setTimeout(initGlobe, 150);
         return;
       }}
-      globe = Globe()(container)
-        .width(container.clientWidth)
-        .height(container.clientHeight)
-        .globeImageUrl("https://unpkg.com/three-globe/example/img/earth-night.jpg")
-        .backgroundColor("rgba(0,0,0,0)")
-        .pointLat("lat")
-        .pointLng("lon")
-        .pointColor(pinColor)
-        .pointAltitude(d => (d.matched_profiles || []).length > 0 ? 0.08 : 0.03)
-        .pointRadius(d => d.severity === "CRITICAL" ? 0.45 : 0.32)
-        .pointLabel(d => `<b>${{d.title}}</b><br/>${{d.source}} • ${{d.status}} • ${{d.country_name}}`)
-        .onPointClick(selectThreat)
-        .ringLat("lat")
-        .ringLng("lon")
-        .ringColor(d => () => pinColor(d))
-        .ringMaxRadius(2.8)
-        .ringPropagationSpeed(1.5)
-        .ringRepeatPeriod(1400);
+      map = new maplibregl.Map({{
+        container: "globeViz",
+        center: [-95, 52],
+        zoom: 2.3,
+        maxZoom: 15,
+        attributionControl: {{ compact: true }},
+        style: {{
+          version: 8,
+          projection: {{ type: "globe" }},
+          sources: {{
+            "dark-base": {{
+              type: "raster",
+              tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{{z}}/{{y}}/{{x}}"],
+              tileSize: 256,
+              maxzoom: 16,
+              attribution: "Esri, HERE, Garmin, OpenStreetMap",
+            }},
+            "dark-ref": {{
+              type: "raster",
+              tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{{z}}/{{y}}/{{x}}"],
+              tileSize: 256,
+              maxzoom: 16,
+            }},
+            "sat-base": {{
+              type: "raster",
+              tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{{z}}/{{y}}/{{x}}"],
+              tileSize: 256,
+              maxzoom: 18,
+              attribution: "Esri, Maxar, Earthstar Geographics",
+            }},
+            "sat-ref": {{
+              type: "raster",
+              tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{{z}}/{{y}}/{{x}}"],
+              tileSize: 256,
+              maxzoom: 16,
+            }},
+            "osm-base": {{
+              type: "raster",
+              tiles: ["https://tile.openstreetmap.org/{{z}}/{{x}}/{{y}}.png"],
+              tileSize: 256,
+              maxzoom: 19,
+              attribution: "OpenStreetMap contributors",
+            }},
+          }},
+          layers: [
+            {{ id: "dark-base", type: "raster", source: "dark-base", layout: {{ visibility: "visible" }} }},
+            {{ id: "dark-ref", type: "raster", source: "dark-ref", layout: {{ visibility: "visible" }} }},
+            {{ id: "sat-base", type: "raster", source: "sat-base", layout: {{ visibility: "none" }} }},
+            {{ id: "sat-ref", type: "raster", source: "sat-ref", layout: {{ visibility: "none" }} }},
+            {{ id: "osm-base", type: "raster", source: "osm-base", layout: {{ visibility: "none" }} }},
+          ],
+        }},
+      }});
 
-      globe.controls().autoRotate = false;
-      globe.controls().autoRotateSpeed = 0.45;
-      globe.pointOfView({{ lat: 52, lng: -95, altitude: 1.75 }});
-      const resizeGlobe = () => {{
-        if (!globe) return;
-        globe.width(container.clientWidth);
-        globe.height(container.clientHeight);
-      }};
+      hoverPopup = new maplibregl.Popup({{ closeButton: false, closeOnClick: false, offset: 10 }});
+
+      map.on("load", () => {{
+        mapReady = true;
+        if (typeof map.setProjection === "function") {{
+          map.setProjection({{ type: "globe" }});
+        }}
+        map.addSource("threats", {{
+          type: "geojson",
+          data: buildGeoJson(getFiltered()),
+        }});
+        map.addLayer({{
+          id: "threat-halo",
+          type: "circle",
+          source: "threats",
+          paint: {{
+            "circle-radius": ["case", ["==", ["get", "is_match"], 1], 14, 10],
+            "circle-color": ["get", "color"],
+            "circle-opacity": 0.28,
+            "circle-blur": 0.4,
+          }},
+        }});
+        map.addLayer({{
+          id: "threat-points",
+          type: "circle",
+          source: "threats",
+          paint: {{
+            "circle-radius": ["case", ["==", ["get", "severity"], "CRITICAL"], 7.5, 6],
+            "circle-color": ["get", "color"],
+            "circle-stroke-width": 1.6,
+            "circle-stroke-color": "#ffffff",
+          }},
+        }});
+
+        map.on("mouseenter", "threat-points", e => {{
+          map.getCanvas().style.cursor = "pointer";
+          const f = e.features && e.features[0];
+          if (!f) return;
+          const p = f.properties;
+          hoverPopup
+            .setLngLat(f.geometry.coordinates)
+            .setHTML(`<b>${{escapeHtml(p.title)}}</b><br/>${{escapeHtml(p.source)}} &bull; ${{escapeHtml(p.status)}} &bull; ${{escapeHtml(p.country_name)}}`)
+            .addTo(map);
+        }});
+        map.on("mouseleave", "threat-points", () => {{
+          map.getCanvas().style.cursor = "";
+          hoverPopup.remove();
+        }});
+        map.on("click", "threat-points", e => {{
+          const f = e.features && e.features[0];
+          if (!f) return;
+          const t = (DATA.threats || []).find(x => x.id === f.properties.id);
+          if (t) selectThreat(t);
+        }});
+      }});
+
+      const resizeGlobe = () => {{ if (map) map.resize(); }};
       if ("ResizeObserver" in window) {{
         new ResizeObserver(resizeGlobe).observe(container);
       }}
@@ -857,35 +1000,54 @@ def main() -> int:
     function povAnimMs() {{
       return (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) ? 0 : 800;
     }}
-    document.querySelectorAll("[data-pov]").forEach(b => b.addEventListener("click", () => {{
-      if (!globe) return;
-      const povs = {{
-        ca: {{ lat: 54, lng: -96, altitude: 1.35 }},
-        global: {{ lat: 30, lng: -20, altitude: 2.2 }},
-        na: {{ lat: 42, lng: -98, altitude: 1.5 }},
-        eu: {{ lat: 50, lng: 10, altitude: 1.4 }},
-        apac: {{ lat: 28, lng: 115, altitude: 1.6 }},
+    document.querySelectorAll("[data-bm]").forEach(b => b.addEventListener("click", () => {{
+      const bm = b.dataset.bm;
+      document.querySelectorAll("[data-bm]").forEach(btn => {{
+        const act = btn.dataset.bm === bm;
+        btn.classList.toggle("active", act);
+        btn.setAttribute("aria-pressed", String(act));
+      }});
+      if (!map || !mapReady) return;
+      const vis = (id, show) => {{
+        if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", show ? "visible" : "none");
       }};
-      globe.pointOfView(povs[b.dataset.pov], povAnimMs());
+      vis("dark-base", bm === "dark");
+      vis("dark-ref", bm === "dark");
+      vis("sat-base", bm === "sat");
+      vis("sat-ref", bm === "sat");
+      vis("osm-base", bm === "osm");
     }}));
-    function nudgeGlobe(dLng, dAlt) {{
-      if (!globe) return;
-      const cur = globe.pointOfView() || {{ lat: 52, lng: -95, altitude: 1.75 }};
-      globe.pointOfView({{
-        lat: cur.lat,
-        lng: cur.lng + dLng,
-        altitude: Math.max(0.6, Math.min(3.2, (cur.altitude || 1.75) + dAlt)),
-      }}, povAnimMs() / 2);
-    }}
-    document.getElementById("btnZoomIn").addEventListener("click", () => nudgeGlobe(0, -0.35));
-    document.getElementById("btnZoomOut").addEventListener("click", () => nudgeGlobe(0, 0.35));
-    document.getElementById("btnPanLeft").addEventListener("click", () => nudgeGlobe(-25, 0));
-    document.getElementById("btnPanRight").addEventListener("click", () => nudgeGlobe(25, 0));
-    document.getElementById("btnSpin").addEventListener("click", e => {{
-      spinning = !spinning;
-      if (globe) globe.controls().autoRotate = spinning;
-      e.target.setAttribute("aria-pressed", String(spinning));
-      e.target.textContent = spinning ? "Pause Spin" : "Auto-Spin";
+    document.getElementById("btnProj").addEventListener("click", e => {{
+      isGlobe = !isGlobe;
+      e.target.classList.toggle("active", isGlobe);
+      e.target.setAttribute("aria-pressed", String(isGlobe));
+      e.target.textContent = isGlobe ? "3D Globe" : "2D Map";
+      if (map && typeof map.setProjection === "function") {{
+        map.setProjection({{ type: isGlobe ? "globe" : "mercator" }});
+      }}
+    }});
+    document.querySelectorAll("[data-pov]").forEach(b => b.addEventListener("click", () => {{
+      if (!map) return;
+      const povs = {{
+        ca: {{ center: [-96, 54], zoom: 3.1 }},
+        global: {{ center: [-20, 25], zoom: 1.4 }},
+        na: {{ center: [-98, 42], zoom: 2.8 }},
+        eu: {{ center: [10, 50], zoom: 3.3 }},
+        apac: {{ center: [115, 25], zoom: 2.6 }},
+      }};
+      map.flyTo({{ ...povs[b.dataset.pov], duration: povAnimMs() }});
+    }}));
+    document.getElementById("btnZoomIn").addEventListener("click", () => {{
+      if (map) map.zoomIn({{ duration: povAnimMs() / 2 }});
+    }});
+    document.getElementById("btnZoomOut").addEventListener("click", () => {{
+      if (map) map.zoomOut({{ duration: povAnimMs() / 2 }});
+    }});
+    document.getElementById("btnPanLeft").addEventListener("click", () => {{
+      if (map) map.panBy([-160, 0], {{ duration: povAnimMs() / 2 }});
+    }});
+    document.getElementById("btnPanRight").addEventListener("click", () => {{
+      if (map) map.panBy([160, 0], {{ duration: povAnimMs() / 2 }});
     }});
 
     const briefDialog = document.getElementById("briefDialog");
