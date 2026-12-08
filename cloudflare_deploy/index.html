@@ -13,6 +13,7 @@
       --panel: #0c1222;
       --panel-2: #111a30;
       --border: #1e293b;
+      --control-border: #7888a0;
       --text: #e2e8f0;
       --muted: #94a3b8;
       --accent: #38bdf8;
@@ -59,9 +60,43 @@
       display: flex;
       align-items: center;
       gap: 10px;
-      font-weight: 700;
+    }
+    .brand-title {
+      margin: 0;
       font-size: 16px;
+      font-weight: 700;
       letter-spacing: 0.03em;
+    }
+    .visually-hidden:where(:not(:focus-within, :active)) {
+      position: absolute !important;
+      clip-path: inset(50%) !important;
+      overflow: hidden !important;
+      width: 1px !important;
+      height: 1px !important;
+      margin: -1px !important;
+      padding: 0 !important;
+      border: 0 !important;
+      white-space: nowrap !important;
+    }
+    .skip-link:focus-visible {
+      position: fixed;
+      top: 10px;
+      left: 10px;
+      z-index: 100;
+      background: #0369a1;
+      color: #fff;
+      padding: 10px 14px;
+      border-radius: 8px;
+      text-decoration: none;
+      font-weight: 700;
+      font-size: 13px;
+    }
+    :where(a:any-link, button, input, select, textarea):focus-visible {
+      outline: 3px solid #38bdf8;
+      outline-offset: 2px;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      * { transition: none !important; animation: none !important; }
     }
     .pulse-dot {
       width: 10px;
@@ -98,25 +133,35 @@
       font: inherit;
       color: var(--text);
       background: var(--panel-2);
-      border: 1px solid var(--border);
+      border: 1px solid var(--control-border);
       border-radius: 8px;
       padding: 6px 11px;
       font-size: 13px;
+      min-block-size: 36px;
+      min-inline-size: 36px;
+    }
+    ::placeholder { color: #94a3b8; opacity: 1; }
+    @media (pointer: coarse) {
+      button, select, input, .inc-link {
+        min-block-size: 44px;
+        min-inline-size: 44px;
+      }
     }
     button { cursor: pointer; transition: border-color .15s, background .15s; }
     button:hover { border-color: var(--accent); }
     button.active {
-      background: rgba(56, 189, 248, 0.16);
+      background: rgba(56, 189, 248, 0.2);
       border-color: var(--accent);
       color: #fff;
       font-weight: 600;
     }
     button.primary {
-      background: #0284c7;
+      background: #0369a1;
       border-color: #38bdf8;
       color: #fff;
       font-weight: 600;
     }
+    button.primary:hover { background: #075985; }
     input[type="search"] {
       min-width: 230px;
       flex: 1;
@@ -169,6 +214,8 @@
       min-height: 0;
     }
     .feed-list {
+      list-style: none;
+      margin: 0;
       overflow-y: auto;
       padding: 10px 12px;
       display: flex;
@@ -176,8 +223,11 @@
       gap: 8px;
     }
     .card {
+      width: 100%;
+      text-align: left;
+      display: block;
       background: var(--panel-2);
-      border: 1px solid var(--border);
+      border: 1px solid var(--control-border);
       border-left: 4px solid var(--high);
       border-radius: 10px;
       padding: 10px 12px;
@@ -272,10 +322,13 @@
       border-top: 1px solid var(--border);
     }
     .inc-link {
-      display: inline-block;
+      display: inline-flex;
+      align-items: center;
+      min-block-size: 36px;
+      min-inline-size: 36px;
       padding: 6px 12px;
       border-radius: 8px;
-      border: 1px solid var(--border);
+      border: 1px solid var(--control-border);
       background: var(--panel-2);
       color: var(--accent);
       text-decoration: none;
@@ -306,7 +359,7 @@
       min-height: 260px;
       background: #060a14;
       color: #e2e8f0;
-      border: 1px solid var(--border);
+      border: 1px solid var(--control-border);
       border-radius: 8px;
       padding: 10px;
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -318,9 +371,10 @@
 <body>
   <div class="app" id="appRoot">
     <header>
+      <a href="#feedHeading" class="skip-link visually-hidden">Skip to threat feed</a>
       <div class="brand">
         <span class="pulse-dot" aria-hidden="true"></span>
-        <span>GLOBAL CYBER WATCHTOWER</span>
+        <h1 class="brand-title">GLOBAL CYBER WATCHTOWER</h1>
       </div>
       <div class="stats" id="statsBar"></div>
       <div class="btn-group">
@@ -330,8 +384,9 @@
     </header>
 
     <div class="toolbar">
-      <div class="btn-group" id="profileTabs" aria-label="Watch Profiles"></div>
-      <select id="catFilter" aria-label="Filter by threat category">
+      <div class="btn-group" id="profileTabs" role="group" aria-label="Watch profiles"></div>
+      <label for="catFilter" class="visually-hidden">Filter by threat category</label>
+      <select id="catFilter">
         <option value="ALL">All Categories</option>
         <option value="CCCS">CCCS Canada (Confirmed)</option>
         <option value="ICS">CISA ICS / OT (Industrial)</option>
@@ -341,46 +396,56 @@
         <option value="BOTNET_C2">Botnet C2 (Confirmed)</option>
         <option value="ADVISORY">Advisories (Reported)</option>
       </select>
-      <select id="dateFilter" aria-label="Filter by timeframe">
+      <label for="dateFilter" class="visually-hidden">Filter by timeframe</label>
+      <select id="dateFilter">
         <option value="ALL">All Dates</option>
         <option value="24">Last 24 Hours</option>
         <option value="72">Last 72 Hours</option>
         <option value="168">Last 7 Days</option>
         <option value="720">Last 30 Days</option>
       </select>
-      <input type="search" id="searchInput" placeholder="Am I affected? Search vendor, CVE, country..." aria-label="Search threats">
+      <label for="searchInput" class="visually-hidden">Search threats</label>
+      <input type="search" id="searchInput" placeholder="Am I affected? Search vendor, CVE, country...">
     </div>
 
+    <div id="liveAnnouncer" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
+
     <main>
-      <section class="globe-wrap" aria-label="Interactive Global Threat Map">
+      <section class="globe-wrap">
         <div class="legend">
-          <span><i class="dot" style="background:#a855f7"></i>Stack Match</span>
-          <span><i class="dot" style="background:#ef4444"></i>Critical</span>
-          <span><i class="dot" style="background:#f59e0b"></i>High / Claimed</span>
-          <span><i class="dot" style="background:#38bdf8"></i>Reported</span>
+          <span><i class="dot" aria-hidden="true" style="background:#a855f7"></i>Stack Match</span>
+          <span><i class="dot" aria-hidden="true" style="background:#ef4444"></i>Critical</span>
+          <span><i class="dot" aria-hidden="true" style="background:#f59e0b"></i>High / Claimed</span>
+          <span><i class="dot" aria-hidden="true" style="background:#38bdf8"></i>Reported</span>
         </div>
-        <div id="globeViz"></div>
-        <div class="globe-hud">
+        <div id="globeViz" role="img" aria-label="Interactive 3D globe plotting global cyber threats; use the map buttons or threat feed list to navigate without dragging"></div>
+        <div class="globe-hud" role="group" aria-label="Globe navigation controls">
           <button type="button" data-pov="ca">Canada Focus</button>
           <button type="button" data-pov="global">Global</button>
           <button type="button" data-pov="na">North America</button>
           <button type="button" data-pov="eu">Europe</button>
           <button type="button" data-pov="apac">Asia-Pacific</button>
-          <button type="button" id="btnSpin">Auto-Spin</button>
+          <button type="button" id="btnZoomIn" aria-label="Zoom in globe">+</button>
+          <button type="button" id="btnZoomOut" aria-label="Zoom out globe">&minus;</button>
+          <button type="button" id="btnPanLeft" aria-label="Rotate globe left">&larr;</button>
+          <button type="button" id="btnPanRight" aria-label="Rotate globe right">&rarr;</button>
+          <button type="button" id="btnSpin" aria-pressed="false">Auto-Spin</button>
         </div>
       </section>
 
-      <aside class="side">
-        <div class="feed-list scroller" id="feedList"></div>
+      <aside class="side" aria-labelledby="feedHeading">
+        <h2 id="feedHeading" class="visually-hidden" tabindex="-1">Threat Intelligence Feed</h2>
+        <ul class="feed-list scroller" id="feedList" role="list"></ul>
       </aside>
     </main>
   </div>
 
   <dialog id="pinDialog" closedby="none" aria-labelledby="pinTitle">
     <h1 id="pinTitle" style="margin:0 0 8px 0;font-size:18px;">Watchtower Access PIN</h1>
-    <p style="margin:0 0 12px 0;font-size:13px;color:var(--muted);">Enter your team access PIN to view live threat telemetry.</p>
+    <p id="pinHint" style="margin:0 0 12px 0;font-size:13px;color:var(--muted);">Enter your team access PIN to view live threat telemetry.</p>
     <form id="pinForm">
-      <input id="pinInput" type="password" inputmode="numeric" autocomplete="off" placeholder="Enter PIN" autofocus style="width:100%;font-size:16px;padding:10px;">
+      <label for="pinInput" style="display:block;font-size:13px;font-weight:600;margin-bottom:6px;">Team Access PIN</label>
+      <input id="pinInput" type="password" inputmode="numeric" autocomplete="current-password" aria-describedby="pinHint pinErr" required autofocus style="width:100%;font-size:16px;padding:10px;">
       <div class="pin-err" id="pinErr" aria-live="polite"></div>
       <div style="display:flex;justify-content:flex-end;margin-top:10px;">
         <button type="submit" class="primary">Unlock Watchtower</button>
@@ -391,6 +456,7 @@
   <dialog id="briefDialog" closedby="any" aria-labelledby="briefTitle">
     <h1 id="briefTitle" style="margin:0 0 8px 0;font-size:18px;">Executive Team Threat Brief</h1>
     <p style="margin:0 0 10px 0;font-size:12.5px;color:var(--muted);">Ready to paste into Microsoft Teams, Slack, or Email.</p>
+    <label for="briefText" class="visually-hidden">Executive team threat brief</label>
     <textarea id="briefText" readonly></textarea>
     <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
       <button type="button" id="btnCopyBrief" class="primary">Copy Brief</button>
@@ -465,15 +531,21 @@
       if (sessionStorage.getItem("gcw_auth") === PIN_SHA256) return;
       pinDialog.showModal();
     }
+    pinInput.addEventListener("input", () => {
+      pinInput.removeAttribute("aria-invalid");
+      if (pinErr.textContent) pinErr.textContent = "";
+    });
     document.getElementById("pinForm").addEventListener("submit", async e => {
       e.preventDefault();
       const digest = await sha256Hex(pinInput.value.trim());
       if (digest === PIN_SHA256) {
         sessionStorage.setItem("gcw_auth", PIN_SHA256);
         pinErr.textContent = "";
+        pinInput.removeAttribute("aria-invalid");
         pinInput.value = "";
         pinDialog.close();
       } else {
+        pinInput.setAttribute("aria-invalid", "true");
         pinErr.textContent = "Invalid PIN. Please try again.";
         pinInput.select();
       }
@@ -549,16 +621,17 @@
     function renderProfiles() {
       const el = document.getElementById("profileTabs");
       const total = (DATA.threats || []).length;
-      const buttons = [`<button type="button" class="${activeProfile === "ALL" ? "active" : ""}" data-prof="ALL">Global (${total})</button>`];
+      const buttons = [`<button type="button" class="${activeProfile === "ALL" ? "active" : ""}" aria-pressed="${activeProfile === "ALL"}" data-prof="ALL">Global (${total})</button>`];
       for (const p of (DATA.profiles || [])) {
         const cnt = (DATA.threats || []).filter(t => (t.matched_profiles || []).includes(p.id)).length;
-        buttons.push(`<button type="button" class="${activeProfile === p.id ? "active" : ""}" data-prof="${p.id}">${p.name} (${cnt})</button>`);
+        const isAct = activeProfile === p.id;
+        buttons.push(`<button type="button" class="${isAct ? "active" : ""}" aria-pressed="${isAct}" data-prof="${escapeHtml(p.id)}">${escapeHtml(p.name)} (${cnt})</button>`);
       }
       el.innerHTML = buttons.join("");
       el.querySelectorAll("button").forEach(b => b.addEventListener("click", () => {
         activeProfile = b.dataset.prof;
         renderProfiles();
-        refreshView();
+        refreshView(true);
       }));
     }
 
@@ -607,8 +680,9 @@
         nextBtn.disabled = true;
       }
 
+      const reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       if (globe) {
-        globe.pointOfView({ lat: t.lat, lng: t.lon, altitude: 1.45 }, 700);
+        globe.pointOfView({ lat: t.lat, lng: t.lon, altitude: 1.45 }, reducedMotion ? 0 : 700);
       }
       document.querySelectorAll(".card").forEach(c => c.classList.toggle("selected", c.dataset.id === t.id));
       if (!incidentDialog.open) {
@@ -636,27 +710,40 @@
       const el = document.getElementById("feedList");
       el.innerHTML = "";
       for (const t of list.slice(0, 120)) {
-        const card = document.createElement("div");
+        const li = document.createElement("li");
+        const card = document.createElement("button");
+        card.type = "button";
         const isMatch = (t.matched_profiles || []).length > 0;
         const epssTag = typeof t.epss_prob === "number" ? `<span class="badge">EPSS ${t.epss_prob}%</span>` : "";
         card.className = `card ${t.severity} ${isMatch ? "MATCHED" : ""} ${selectedId === t.id ? "selected" : ""}`;
         card.dataset.id = t.id;
         card.innerHTML = `
           <div class="badges">
-            <span class="badge ${t.status}">${t.status}</span>
-            <span class="badge ${t.severity}">${t.severity}</span>
+            <span class="badge ${escapeHtml(t.status)}">${escapeHtml(t.status)}</span>
+            <span class="badge ${escapeHtml(t.severity)}">${escapeHtml(t.severity)}</span>
             ${epssTag}
             ${isMatch ? `<span class="badge STACK">STACK MATCH</span>` : ""}
           </div>
-          <div class="card-title">${t.title}</div>
-          <div class="card-meta"><span>${t.source} • ${t.country_name}</span><span>${(t.published_at || "").slice(0, 10)}</span></div>
+          <div class="card-title">${escapeHtml(t.title)}</div>
+          <div class="card-meta"><span>${escapeHtml(t.source)} &bull; ${escapeHtml(t.country_name)}</span><span>${escapeHtml((t.published_at || "").slice(0, 10))}</span></div>
         `;
         card.addEventListener("click", () => selectThreat(t));
-        el.appendChild(card);
+        li.appendChild(card);
+        el.appendChild(li);
       }
     }
 
-    function refreshView() {
+    let announceTimer = null;
+    function announceCount(count) {
+      clearTimeout(announceTimer);
+      announceTimer = setTimeout(() => {
+        if (document.querySelector("dialog[open]")) return;
+        const el = document.getElementById("liveAnnouncer");
+        if (el) el.textContent = `Showing ${count} threat${count === 1 ? "" : "s"}`;
+      }, 400);
+    }
+
+    function refreshView(shouldAnnounce = false) {
       const list = getFiltered();
       renderStats(list);
       renderFeed(list);
@@ -664,6 +751,7 @@
         globe.pointsData(list);
         globe.ringsData(list.filter(t => t.severity === "CRITICAL" || (t.matched_profiles || []).length > 0).slice(0, 40));
       }
+      if (shouldAnnounce) announceCount(list.length);
     }
 
     function initGlobe() {
@@ -708,16 +796,19 @@
 
     document.getElementById("catFilter").addEventListener("change", e => {
       activeCategory = e.target.value;
-      refreshView();
+      refreshView(true);
     });
     document.getElementById("dateFilter").addEventListener("change", e => {
       activeHours = e.target.value;
-      refreshView();
+      refreshView(true);
     });
     document.getElementById("searchInput").addEventListener("input", e => {
       searchQuery = e.target.value;
-      refreshView();
+      refreshView(true);
     });
+    function povAnimMs() {
+      return (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) ? 0 : 800;
+    }
     document.querySelectorAll("[data-pov]").forEach(b => b.addEventListener("click", () => {
       if (!globe) return;
       const povs = {
@@ -727,12 +818,26 @@
         eu: { lat: 50, lng: 10, altitude: 1.4 },
         apac: { lat: 28, lng: 115, altitude: 1.6 },
       };
-      globe.pointOfView(povs[b.dataset.pov], 800);
+      globe.pointOfView(povs[b.dataset.pov], povAnimMs());
     }));
+    function nudgeGlobe(dLng, dAlt) {
+      if (!globe) return;
+      const cur = globe.pointOfView() || { lat: 52, lng: -95, altitude: 1.75 };
+      globe.pointOfView({
+        lat: cur.lat,
+        lng: cur.lng + dLng,
+        altitude: Math.max(0.6, Math.min(3.2, (cur.altitude || 1.75) + dAlt)),
+      }, povAnimMs() / 2);
+    }
+    document.getElementById("btnZoomIn").addEventListener("click", () => nudgeGlobe(0, -0.35));
+    document.getElementById("btnZoomOut").addEventListener("click", () => nudgeGlobe(0, 0.35));
+    document.getElementById("btnPanLeft").addEventListener("click", () => nudgeGlobe(-25, 0));
+    document.getElementById("btnPanRight").addEventListener("click", () => nudgeGlobe(25, 0));
     document.getElementById("btnSpin").addEventListener("click", e => {
       spinning = !spinning;
       if (globe) globe.controls().autoRotate = spinning;
-      e.target.textContent = spinning ? "Pause Spin" : "Resume Spin";
+      e.target.setAttribute("aria-pressed", String(spinning));
+      e.target.textContent = spinning ? "Pause Spin" : "Auto-Spin";
     });
 
     const briefDialog = document.getElementById("briefDialog");
