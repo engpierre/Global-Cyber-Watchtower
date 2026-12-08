@@ -172,7 +172,7 @@ def main() -> int:
     }}
     main {{
       display: grid;
-      grid-template-columns: 1.35fr 1fr;
+      grid-template-columns: minmax(0, 1fr) 440px;
       min-height: 0;
     }}
     @media (max-width: 960px) {{
@@ -343,7 +343,7 @@ def main() -> int:
           <button type="button" data-pov="na">North America</button>
           <button type="button" data-pov="eu">Europe</button>
           <button type="button" data-pov="apac">Asia-Pacific</button>
-          <button type="button" id="btnSpin">Pause Spin</button>
+          <button type="button" id="btnSpin">Auto-Spin</button>
         </div>
       </section>
 
@@ -436,7 +436,7 @@ def main() -> int:
     let searchQuery = "";
     let selectedId = null;
     let globe = null;
-    let spinning = true;
+    let spinning = false;
 
     function getFiltered() {{
       const q = searchQuery.trim().toLowerCase();
@@ -550,6 +550,8 @@ def main() -> int:
         return;
       }}
       globe = Globe()(container)
+        .width(container.clientWidth)
+        .height(container.clientHeight)
         .globeImageUrl("https://unpkg.com/three-globe/example/img/earth-night.jpg")
         .backgroundColor("rgba(0,0,0,0)")
         .pointLat("lat")
@@ -566,13 +568,18 @@ def main() -> int:
         .ringPropagationSpeed(1.5)
         .ringRepeatPeriod(1400);
 
-      globe.controls().autoRotate = true;
+      globe.controls().autoRotate = false;
       globe.controls().autoRotateSpeed = 0.45;
-      globe.pointOfView({{ lat: 52, lng: -95, altitude: 1.65 }});
-      window.addEventListener("resize", () => {{
+      globe.pointOfView({{ lat: 52, lng: -95, altitude: 1.75 }});
+      const resizeGlobe = () => {{
+        if (!globe) return;
         globe.width(container.clientWidth);
         globe.height(container.clientHeight);
-      }});
+      }};
+      if ("ResizeObserver" in window) {{
+        new ResizeObserver(resizeGlobe).observe(container);
+      }}
+      window.addEventListener("resize", resizeGlobe);
       refreshView();
     }}
 
