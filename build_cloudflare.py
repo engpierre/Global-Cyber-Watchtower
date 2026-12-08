@@ -500,7 +500,7 @@ def main() -> int:
           ${{matches}}
         </div>
         <h3>${{t.title}}</h3>
-        <p><b>Target / Vendor:</b> ${{t.vendor}} (${{t.product || "N/A"}}) • <b>Region:</b> ${{t.country_name}} (${{t.published_at || "Recent"}})</p>
+        <p><b>Affected:</b> ${{t.affected_label || t.vendor}} • <b>Region:</b> ${{t.country_name}} (${{t.published_at || "Recent"}})</p>
         <p>${{t.summary || ""}}</p>
         <div class="action-box"><b>Recommended Action:</b> ${{t.action}}</div>
         <p style="margin-top:8px;"><a href="${{t.url}}" target="_blank" rel="noopener noreferrer" style="color:var(--accent);">Open Primary Advisory / Source &rarr;</a></p>
@@ -609,21 +609,63 @@ def main() -> int:
     }});
 
     const briefDialog = document.getElementById("briefDialog");
-    document.getElementById("btnBrief").addEventListener("click", () => {{
-      const list = getFiltered().slice(0, 12);
-      const profName = activeProfile === "ALL" ? "Global Watch" : activeProfile.toUpperCase();
-      const lines = [
-        `GLOBAL CYBER WATCHTOWER — TEAM THREAT BRIEF`,
-        `Profile: ${{profName}} | Generated: ${{(DATA.generated_at_utc || "").slice(0, 16)}} UTC`,
-        `Total Filtered Alerts: ${{getFiltered().length}}`,
-        `--------------------------------------------------`,
-      ];
-      list.forEach((t, i) => {{
-        lines.push(`${{i + 1}}. [${{t.status}} / ${{t.severity}}] ${{t.title}}`);
-        lines.push(`   Region: ${{t.country_name}} | Source: ${{t.source}}`);
-        lines.push(`   Action: ${{t.action}}`);
-        lines.push(`   Ref: ${{t.url}}`);
+    function formatBriefCard(idx, t) {{
+      const matchNames = (t.matched_profiles || []).map(id => {{
+        const p = (DATA.profiles || []).find(x => x.id === id);
+        return p ? p.name : id;
       }});
+      const statusLabel = t.status === "CONFIRMED"
+        ? (t.category === "CCCS" ? "CONFIRMED (Canadian Cyber Centre)" : "CONFIRMED (Actively Exploited)")
+        : (t.status === "CLAIMED" ? "CLAIMED (Unverified Ransomware Leak)" : "REPORTED (Critical Advisory)");
+      const out = [
+        `${{idx}}. ${{t.title}}`,
+        `   • Status:        ${{statusLabel}} [${{t.severity}}]`,
+        `   • Affected:      ${{t.affected_label || t.vendor}}`,
+      ];
+      if (matchNames.length) {{
+        out.push(`   • Watch Match:   ${{matchNames.join(", ")}}`);
+      }}
+      out.push(`   • What Happened: ${{t.summary}}`);
+      out.push(`   • Action:        ${{t.action}}`);
+      out.push(`   • Region/Date:   ${{t.country_name}} • ${{(t.published_at || "Recent").slice(0, 10)}}`);
+      out.push(`   • Ref:           ${{t.url}}`);
+      return out.join("\\n");
+    }}
+
+    document.getElementById("btnBrief").addEventListener("click", () => {{
+      const all = getFiltered();
+      const profObj = (DATA.profiles || []).find(x => x.id === activeProfile);
+      const profName = profObj ? profObj.name : "Global Watch";
+      const kevCnt = all.filter(t => t.category === "KEV").length;
+      const cccsCnt = all.filter(t => t.category === "CCCS").length;
+      const rwCnt = all.filter(t => t.category === "RANSOMWARE").length;
+      const advCnt = all.filter(t => t.category === "ADVISORY").length;
+
+      const secConfirmed = all.filter(t => t.status === "CONFIRMED").slice(0, 6);
+      const secBreaches = all.filter(t => t.category === "RANSOMWARE").slice(0, 4);
+      const secAdvisories = all.filter(t => t.category === "ADVISORY").slice(0, 4);
+
+      const lines = [
+        `GLOBAL CYBER WATCHTOWER — EXECUTIVE TEAM BRIEF`,
+        `Profile: ${{profName}} | Generated: ${{(DATA.generated_at_utc || "").slice(0, 16).replace("T", " ")}} UTC`,
+        `Rollup: ${{kevCnt}} Active Exploits (CISA KEV) | ${{cccsCnt}} Canadian Alerts (CCCS) | ${{rwCnt}} Ransomware Claims | ${{advCnt}} Advisories`,
+        `====================================================================`,
+      ];
+
+      let n = 1;
+      if (secConfirmed.length) {{
+        lines.push("", "SECTION 1 — CONFIRMED & ACTIVELY EXPLOITED (IMMEDIATE REVIEW)", "--------------------------------------------------------------------");
+        secConfirmed.forEach(t => {{ lines.push(formatBriefCard(n++, t), ""); }});
+      }}
+      if (secBreaches.length) {{
+        lines.push("SECTION 2 — COMPANY BREACHES & RANSOMWARE CLAIMS", "--------------------------------------------------------------------");
+        secBreaches.forEach(t => {{ lines.push(formatBriefCard(n++, t), ""); }});
+      }}
+      if (secAdvisories.length) {{
+        lines.push("SECTION 3 — CRITICAL SOFTWARE & SUPPLY-CHAIN ADVISORIES", "--------------------------------------------------------------------");
+        secAdvisories.forEach(t => {{ lines.push(formatBriefCard(n++, t), ""); }});
+      }}
+
       document.getElementById("briefText").value = lines.join("\\n");
       briefDialog.showModal();
     }});

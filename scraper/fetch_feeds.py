@@ -150,6 +150,31 @@ def _fetch_text(url: str, timeout: int = 20) -> str:
         return resp.read().decode("utf-8", errors="replace")
 
 
+def _clean_sentence(text: str, max_len: int = 260) -> str:
+    txt = re.sub(r"\s+", " ", (text or "")).strip()
+    if len(txt) <= max_len:
+        return txt
+    cut = txt[:max_len].rsplit(" ", 1)[0].rstrip(" ,;:")
+    return f"{cut}..."
+
+
+def _plain_risk_note(text: str) -> str:
+    low = text.lower()
+    if "server-side request forgery" in low or "ssrf" in low:
+        return "An attacker can trick the system into making unauthorized internal network requests, potentially exposing internal services."
+    if "authorization bypass" in low or "improper access control" in low or "incorrect authorization" in low:
+        return "An attacker may bypass permission checks to access restricted functions or data."
+    if "command injection" in low or "os command" in low or "remote code execution" in low:
+        return "An attacker could run unauthorized system commands on affected hosts."
+    if "buffer overflow" in low or "use-after-free" in low or "sandbox escape" in low:
+        return "Memory corruption or sandbox escape could allow crashes or unauthorized code execution."
+    if "cross-site scripting" in low or "xss" in low:
+        return "Malicious scripts could be injected into user sessions."
+    if "directory traversal" in low or "path traversal" in low:
+        return "Attackers could read or write files outside intended directories."
+    return ""
+
+
 def _match_profiles(item: dict[str, Any], profiles: list[dict[str, Any]]) -> list[str]:
     haystack = " ".join(
         str(item.get(k, "") or "")
@@ -197,6 +222,7 @@ def fetch_cccs_alerts(limit: int = 30) -> list[dict[str, Any]]:
                 "severity": "CRITICAL" if is_alert else "HIGH",
                 "vendor": "Canadian Cyber Centre",
                 "product": cves[0].upper() if cves else "Gov / Critical Infra Advisory",
+                "affected_label": f"Canadian Systems / {cves[0].upper()}" if cves else "Canadian Government & Critical Infrastructure",
                 "sector": "Canadian Cyber Centre",
                 "cve": cves[0].upper() if cves else "",
                 "country_code": "CA",
@@ -204,8 +230,8 @@ def fetch_cccs_alerts(limit: int = 30) -> list[dict[str, Any]]:
                 "lat": 45.4215,
                 "lon": -75.6972,
                 "published_at": updated,
-                "summary": summary or title,
-                "action": "Review CCCS advisory and apply vendor patches/mitigations across Canadian systems.",
+                "summary": _clean_sentence(summary or title, 280),
+                "action": "Review the official CCCS advisory and apply vendor patches or mitigations across Canadian systems.",
                 "url": link,
             }
         )
@@ -227,13 +253,14 @@ def fetch_cisa_kev(limit: int = 45) -> list[dict[str, Any]]:
         items.append(
             {
                 "id": f"KEV-{cve}",
-                "title": f"{cve}: {vendor} {product} — {v.get('vulnerabilityName', '')}".strip(" —"),
+                "title": f"{vendor} {product} — {v.get('vulnerabilityName', '')} ({cve})".strip(" —"),
                 "category": "KEV",
                 "source": "CISA KEV",
                 "status": "CONFIRMED",
                 "severity": "CRITICAL" if ransom.lower() == "known" else "HIGH",
                 "vendor": vendor,
                 "product": product,
+                "affected_label": f"{vendor} — {product}".strip(" —"),
                 "sector": "Enterprise / Infrastructure",
                 "cve": cve,
                 "country_code": cc,
@@ -241,8 +268,8 @@ def fetch_cisa_kev(limit: int = 45) -> list[dict[str, Any]]:
                 "lat": lat,
                 "lon": lon,
                 "published_at": str(v.get("dateAdded", "")),
-                "summary": str(v.get("shortDescription", "")),
-                "action": f"{v.get('requiredAction', 'Apply vendor mitigations')} (Due: {v.get('dueDate', 'ASAP')})",
+                "summary": _clean_sentence(f"{v.get('shortDescription', '')} Confirmed as actively exploited in the wild.", 300),
+                "action": f"{v.get('requiredAction', 'Apply vendor mitigations')} (CISA due date: {v.get('dueDate', 'ASAP')}).",
                 "url": f"https://nvd.nist.gov/vuln/detail/{cve}",
             }
         )
@@ -265,13 +292,14 @@ def fetch_ransomware_live(limit: int = 50) -> list[dict[str, Any]]:
         items.append(
             {
                 "id": f"RW-{idx}-{abs(hash(victim + group)) % 100000}",
-                "title": f"{victim} claimed by {group}",
+                "title": f"{victim} — Claimed Ransomware Incident ({group})",
                 "category": "RANSOMWARE",
                 "source": "Ransomware.live",
                 "status": "CLAIMED",
                 "severity": "HIGH",
                 "vendor": victim,
                 "product": group,
+                "affected_label": f"{victim} — {sector}",
                 "sector": sector,
                 "cve": "",
                 "country_code": cc,
@@ -279,8 +307,11 @@ def fetch_ransomware_live(limit: int = 50) -> list[dict[str, Any]]:
                 "lat": lat,
                 "lon": lon,
                 "published_at": disc,
-                "summary": str(v.get("description") or f"Ransomware leak claim by {group} targeting {sector}."),
-                "action": "Verify third-party/vendor exposure; monitor credentials & domain indicators.",
+                "summary": _clean_sentence(
+                    str(v.get("description") or f'The ransomware group "{group}" publicly listed {victim} on its leak site, claiming unauthorized access or data exfiltration.'),
+                    280,
+                ),
+                "action": f"If {victim} is in your supply chain, verify vendor status, audit shared credentials/API keys, and monitor for phishing.",
                 "url": str(v.get("post_url") or v.get("permalink") or "https://www.ransomware.live/"),
             }
         )
@@ -303,13 +334,14 @@ def fetch_feodo_c2(limit: int = 40) -> list[dict[str, Any]]:
         items.append(
             {
                 "id": f"C2-{ip}-{port}",
-                "title": f"Active {malware} C2 Server ({ip}:{port})",
+                "title": f"Active {malware} Botnet C2 Server ({ip}:{port})",
                 "category": "BOTNET_C2",
                 "source": "Abuse.ch Feodo",
                 "status": "CONFIRMED",
                 "severity": "HIGH",
                 "vendor": malware,
                 "product": as_name or ip,
+                "affected_label": f"Network Perimeter / {malware} C2 ({ip}:{port})",
                 "sector": "Network / C2 Infrastructure",
                 "cve": "",
                 "country_code": cc,
@@ -317,8 +349,8 @@ def fetch_feodo_c2(limit: int = 40) -> list[dict[str, Any]]:
                 "lat": lat,
                 "lon": lon,
                 "published_at": str(v.get("last_online") or v.get("first_seen") or ""),
-                "summary": f"Active {malware} command-and-control host at {ip}:{port} ({as_name}).",
-                "action": f"Block egress/ingress to {ip}:{port} at perimeter firewall and check SIEM logs.",
+                "summary": f"Active {malware} command-and-control server observed at {ip}:{port} ({as_name or 'external host'}), used to control infected machines.",
+                "action": f"Block traffic to/from {ip}:{port} at your perimeter firewall and check SIEM logs for past connections.",
                 "url": "https://feodotracker.abuse.ch/",
             }
         )
@@ -344,16 +376,29 @@ def fetch_github_advisories(limit: int = 30) -> list[dict[str, Any]]:
             pkg = str(p.get("name") or "")
             eco = str(p.get("ecosystem") or "")
         cc, cname, lat, lon = _resolve_geo(None, f"{pkg} {summary}")
+        short_title = _clean_sentence(summary, 95)
+        risk_note = _plain_risk_note(summary)
+        full_summary = _clean_sentence(f"{summary} {risk_note}".strip(), 300)
+        if pkg and eco:
+            affected_lbl = f"{pkg} ({eco})"
+            action_txt = f"Audit {eco} dependencies for `{pkg}` and upgrade to the patched release."
+        elif pkg:
+            affected_lbl = pkg
+            action_txt = f"Check if `{pkg}` is deployed in your environment and apply the vendor patch."
+        else:
+            affected_lbl = _clean_sentence(summary.split(" through ")[0].split(" before ")[0].split(" contains ")[0], 55) or ghsa
+            action_txt = f"Check if {affected_lbl} is in use across your systems or vendors and apply the patched release."
         items.append(
             {
                 "id": f"GHSA-{ghsa}",
-                "title": f"{cve}: {pkg or ghsa} ({eco or 'Advisory'}) — {summary[:90]}",
+                "title": f"{affected_lbl} — {short_title} ({cve})",
                 "category": "ADVISORY",
                 "source": "GitHub Advisories",
                 "status": "REPORTED",
                 "severity": "CRITICAL" if sev == "CRITICAL" else "HIGH",
-                "vendor": eco or "Open Source",
-                "product": pkg or ghsa,
+                "vendor": eco or affected_lbl,
+                "product": pkg or affected_lbl,
+                "affected_label": affected_lbl,
                 "sector": "Software Supply Chain",
                 "cve": cve,
                 "country_code": cc,
@@ -361,8 +406,8 @@ def fetch_github_advisories(limit: int = 30) -> list[dict[str, Any]]:
                 "lat": lat,
                 "lon": lon,
                 "published_at": str(v.get("published_at") or "")[:19],
-                "summary": summary,
-                "action": f"Audit {eco} dependencies for `{pkg}` and upgrade to patched release.",
+                "summary": full_summary,
+                "action": action_txt,
                 "url": str(v.get("html_url") or f"https://github.com/advisories/{ghsa}"),
             }
         )
@@ -455,18 +500,17 @@ def main() -> int:
             it["lat"] = round(float(it["lat"]) + radius * (0.5 if idx % 2 == 0 else -0.5) * (angle % 1.7), 3)
             it["lon"] = round(float(it["lon"]) + radius * (0.6 if idx % 3 == 0 else -0.6) * ((angle + 0.5) % 1.9), 3)
 
-    # Sort: matched profiles first, then CRITICAL, then newest published_at
+    # Sort: matched profiles first, then CONFIRMED (CISA KEV / CCCS) ahead of CLAIMED/REPORTED, then severity, then newest
     sev_rank = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2}
+    status_rank = {"CONFIRMED": 0, "CLAIMED": 1, "REPORTED": 2}
+    all_items.sort(key=lambda x: x.get("published_at") or "", reverse=True)
     all_items.sort(
         key=lambda x: (
             0 if x["matched_profiles"] else 1,
+            status_rank.get(x["status"], 3),
             sev_rank.get(x["severity"], 3),
-            "" if not x["published_at"] else x["published_at"],
         )
     )
-    # Re-sort newest first within each tier
-    all_items.sort(key=lambda x: x.get("published_at") or "", reverse=True)
-    all_items.sort(key=lambda x: (0 if x["matched_profiles"] else 1, sev_rank.get(x["severity"], 3)))
 
     payload = {
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
