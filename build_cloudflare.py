@@ -1,0 +1,644 @@
+#!/usr/bin/env python3
+"""
+build_cloudflare.py
+===================
+Compiles `data/threats.json` + `.env` SHA-256 PIN gate into a single self-contained
+`cloudflare_deploy/index.html` for Cloudflare Pages deployment (`pierres_power_scraper` pattern).
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+from pathlib import Path
+
+BASE_DIR = Path(__file__).resolve().parent
+ENV_PATH = BASE_DIR / ".env"
+THREATS_JSON = BASE_DIR / "data" / "threats.json"
+DEPLOY_DIR = BASE_DIR / "cloudflare_deploy"
+OUTPUT_HTML = DEPLOY_DIR / "index.html"
+
+
+def _read_pin_from_env() -> str:
+    if ENV_PATH.exists():
+        for line in ENV_PATH.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            k, v = line.split("=", 1)
+            if k.strip() == "WATCHTOWER_PIN":
+                return v.strip().strip('"').strip("'")
+    pin = os.environ.get("WATCHTOWER_PIN", "").strip()
+    if not pin:
+        raise RuntimeError("WATCHTOWER_PIN missing in .env and environment.")
+    return pin
+
+
+def main() -> int:
+    if not THREATS_JSON.exists():
+        raise FileNotFoundError(f"Missing {THREATS_JSON} — run scraper/fetch_feeds.py first.")
+
+    payload = json.loads(THREATS_JSON.read_text(encoding="utf-8"))
+    pin = _read_pin_from_env()
+    pin_sha256 = hashlib.sha256(pin.encode("utf-8")).hexdigest()
+
+    # Prevent accidental </script> injection inside inline JSON
+    embedded_json = json.dumps(payload, ensure_ascii=False).replace("</", "<\\/")
+
+    html = f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Global Cyber Watchtower — Live Threat Intelligence</title>
+  <script src="https://unpkg.com/globe.gl@2.35.1/dist/globe.gl.min.js" defer></script>
+  <style>
+    :root {{
+      color-scheme: dark;
+      --bg: #060913;
+      --panel: #0c1222;
+      --panel-2: #111a30;
+      --border: #1e293b;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --crit: #ef4444;
+      --high: #f59e0b;
+      --ok: #10b981;
+      --match: #a855f7;
+      --scrollbar-thumb: #334155;
+      --scrollbar-track: #0b1020;
+      scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+    }}
+    @supports not (scrollbar-color: auto) {{
+      .scroller {{ scrollbar-width: auto; }}
+      .scroller::-webkit-scrollbar {{ width: 8px; height: 8px; }}
+      .scroller::-webkit-scrollbar-thumb {{ background: var(--scrollbar-thumb); border-radius: 4px; }}
+      .scroller::-webkit-scrollbar-track {{ background: var(--scrollbar-track); }}
+    }}
+    * {{ box-sizing: border-box; }}
+    html, body {{
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    }}
+    .app {{
+      display: grid;
+      grid-template-rows: auto auto 1fr;
+      height: 100dvh;
+      overflow: hidden;
+    }}
+    header {{
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 18px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }}
+    .brand {{
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 16px;
+      letter-spacing: 0.03em;
+    }}
+    .pulse-dot {{
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--ok);
+      box-shadow: 0 0 10px var(--ok);
+    }}
+    .stats {{
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 12px;
+    }}
+    .stat-pill {{
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      padding: 4px 10px;
+      border-radius: 999px;
+      color: var(--muted);
+    }}
+    .stat-pill b {{ color: var(--text); }}
+    .toolbar {{
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 18px;
+      background: #090e1b;
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }}
+    .btn-group {{ display: flex; gap: 6px; flex-wrap: wrap; }}
+    button, select, input {{
+      font: inherit;
+      color: var(--text);
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 11px;
+      font-size: 13px;
+    }}
+    button {{ cursor: pointer; transition: border-color .15s, background .15s; }}
+    button:hover {{ border-color: var(--accent); }}
+    button.active {{
+      background: rgba(56, 189, 248, 0.16);
+      border-color: var(--accent);
+      color: #fff;
+      font-weight: 600;
+    }}
+    button.primary {{
+      background: #0284c7;
+      border-color: #38bdf8;
+      color: #fff;
+      font-weight: 600;
+    }}
+    input[type="search"] {{
+      min-width: 230px;
+      flex: 1;
+      max-width: 340px;
+    }}
+    main {{
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      min-height: 0;
+    }}
+    @media (max-width: 960px) {{
+      main {{ grid-template-columns: 1fr; grid-template-rows: 46dvh 1fr; }}
+    }}
+    .globe-wrap {{
+      position: relative;
+      background: radial-gradient(circle at 50% 45%, #0c1730 0%, #050811 78%);
+      min-height: 0;
+      overflow: hidden;
+    }}
+    #globeViz {{ width: 100%; height: 100%; }}
+    .globe-hud {{
+      position: absolute;
+      left: 14px;
+      bottom: 14px;
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      z-index: 5;
+    }}
+    .legend {{
+      position: absolute;
+      left: 14px;
+      top: 14px;
+      background: rgba(12, 18, 34, 0.85);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 12px;
+      display: flex;
+      gap: 12px;
+      z-index: 5;
+      backdrop-filter: blur(6px);
+    }}
+    .dot {{ display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; }}
+    .side {{
+      display: grid;
+      grid-template-rows: 1fr auto;
+      border-left: 1px solid var(--border);
+      background: var(--panel);
+      min-height: 0;
+    }}
+    .feed-list {{
+      overflow-y: auto;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }}
+    .card {{
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--high);
+      border-radius: 10px;
+      padding: 10px 12px;
+      cursor: pointer;
+    }}
+    .card:hover {{ border-color: var(--accent); }}
+    .card.CRITICAL {{ border-left-color: var(--crit); }}
+    .card.MATCHED {{ box-shadow: inset 0 0 0 1px rgba(168, 85, 247, 0.45); }}
+    .card.selected {{ outline: 2px solid var(--accent); }}
+    .badges {{ display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 5px; font-size: 11px; }}
+    .badge {{
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      background: #1e293b;
+      color: #cbd5e1;
+    }}
+    .badge.CONFIRMED {{ background: rgba(16, 185, 129, 0.18); color: #34d399; }}
+    .badge.CLAIMED {{ background: rgba(245, 158, 11, 0.18); color: #fbbf24; }}
+    .badge.REPORTED {{ background: rgba(56, 189, 248, 0.18); color: #38bdf8; }}
+    .badge.CRITICAL {{ background: rgba(239, 68, 68, 0.22); color: #f87171; }}
+    .badge.STACK {{ background: rgba(168, 85, 247, 0.25); color: #e9d5ff; }}
+    .card-title {{ font-size: 13.5px; font-weight: 600; line-height: 1.35; margin-bottom: 4px; }}
+    .card-meta {{ font-size: 11.5px; color: var(--muted); display: flex; justify-content: space-between; gap: 8px; }}
+    .dossier {{
+      border-top: 1px solid var(--border);
+      background: #090f1e;
+      padding: 12px 14px;
+      max-height: 38dvh;
+      overflow-y: auto;
+    }}
+    .dossier h3 {{ margin: 0 0 6px 0; font-size: 14px; color: #fff; }}
+    .dossier p {{ margin: 5px 0; font-size: 12.5px; color: #cbd5e1; line-height: 1.45; }}
+    .action-box {{
+      margin-top: 8px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: rgba(16, 185, 129, 0.1);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      font-size: 12px;
+      color: #a7f3d0;
+    }}
+    /* Native modal dialog rules per modern-web-guidance */
+    dialog[open] {{
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      max-width: 680px;
+      width: calc(100% - 32px);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
+    }}
+    dialog:modal {{ overscroll-behavior: contain; }}
+    dialog::backdrop {{
+      background: rgba(3, 6, 14, 0.84);
+      backdrop-filter: blur(6px);
+      overflow: hidden;
+      overscroll-behavior: contain;
+    }}
+    textarea {{
+      width: 100%;
+      min-height: 260px;
+      background: #060a14;
+      color: #e2e8f0;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+    }}
+    .pin-err {{ color: #f87171; font-size: 12.5px; min-height: 18px; margin-top: 6px; }}
+  </style>
+</head>
+<body>
+  <div class="app" id="appRoot">
+    <header>
+      <div class="brand">
+        <span class="pulse-dot" aria-hidden="true"></span>
+        <span>GLOBAL CYBER WATCHTOWER</span>
+      </div>
+      <div class="stats" id="statsBar"></div>
+      <div class="btn-group">
+        <button type="button" class="primary" id="btnBrief">Export Team Brief</button>
+        <button type="button" id="btnLock">Lock</button>
+      </div>
+    </header>
+
+    <div class="toolbar">
+      <div class="btn-group" id="profileTabs" aria-label="Watch Profiles"></div>
+      <select id="catFilter" aria-label="Filter by threat category">
+        <option value="ALL">All Categories</option>
+        <option value="CCCS">CCCS Canada (Confirmed)</option>
+        <option value="KEV">CISA KEV (Confirmed)</option>
+        <option value="RANSOMWARE">Ransomware (Claimed)</option>
+        <option value="BOTNET_C2">Botnet C2 (Confirmed)</option>
+        <option value="ADVISORY">Advisories (Reported)</option>
+      </select>
+      <input type="search" id="searchInput" placeholder="Am I affected? Search vendor, CVE, country..." aria-label="Search threats">
+    </div>
+
+    <main>
+      <section class="globe-wrap" aria-label="Interactive Global Threat Map">
+        <div class="legend">
+          <span><i class="dot" style="background:#a855f7"></i>Stack Match</span>
+          <span><i class="dot" style="background:#ef4444"></i>Critical</span>
+          <span><i class="dot" style="background:#f59e0b"></i>High / Claimed</span>
+          <span><i class="dot" style="background:#38bdf8"></i>Reported</span>
+        </div>
+        <div id="globeViz"></div>
+        <div class="globe-hud">
+          <button type="button" data-pov="ca">Canada Focus</button>
+          <button type="button" data-pov="global">Global</button>
+          <button type="button" data-pov="na">North America</button>
+          <button type="button" data-pov="eu">Europe</button>
+          <button type="button" data-pov="apac">Asia-Pacific</button>
+          <button type="button" id="btnSpin">Pause Spin</button>
+        </div>
+      </section>
+
+      <aside class="side">
+        <div class="feed-list scroller" id="feedList"></div>
+        <div class="dossier scroller" id="dossierPanel">
+          <h3>Select a threat pin or card</h3>
+          <p>Click any globe marker or alert card to inspect verification status, affected vendors, and mitigation steps.</p>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <dialog id="pinDialog" closedby="none" aria-labelledby="pinTitle">
+    <h1 id="pinTitle" style="margin:0 0 8px 0;font-size:18px;">Watchtower Access PIN</h1>
+    <p style="margin:0 0 12px 0;font-size:13px;color:var(--muted);">Enter your team access PIN to view live threat telemetry.</p>
+    <form id="pinForm">
+      <input id="pinInput" type="password" inputmode="numeric" autocomplete="off" placeholder="Enter PIN" autofocus style="width:100%;font-size:16px;padding:10px;">
+      <div class="pin-err" id="pinErr" aria-live="polite"></div>
+      <div style="display:flex;justify-content:flex-end;margin-top:10px;">
+        <button type="submit" class="primary">Unlock Watchtower</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="briefDialog" closedby="any" aria-labelledby="briefTitle">
+    <h1 id="briefTitle" style="margin:0 0 8px 0;font-size:18px;">Executive Team Threat Brief</h1>
+    <p style="margin:0 0 10px 0;font-size:12.5px;color:var(--muted);">Ready to paste into Microsoft Teams, Slack, or Email.</p>
+    <textarea id="briefText" readonly></textarea>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
+      <button type="button" id="btnCopyBrief" class="primary">Copy Brief</button>
+      <form method="dialog" style="margin:0;">
+        <button value="close">Close</button>
+      </form>
+    </div>
+  </dialog>
+
+  <script id="threatData" type="application/json">{embedded_json}</script>
+  <script>
+    const PIN_SHA256 = "{pin_sha256}";
+    const DATA = JSON.parse(document.getElementById("threatData").textContent);
+
+    async function sha256Hex(str) {{
+      const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str));
+      return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
+    }}
+
+    // Safari fallback for closedby="any"
+    if (!("closedBy" in HTMLDialogElement.prototype)) {{
+      const outside = (e, d) => {{
+        const r = d.getBoundingClientRect();
+        return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+      }};
+      for (const d of document.querySelectorAll('dialog[closedby="any"]')) {{
+        let downOut = false;
+        d.addEventListener("pointerdown", e => {{ downOut = outside(e, d); }});
+        d.addEventListener("pointerup", e => {{ if (downOut && outside(e, d)) d.close(); }});
+      }}
+    }}
+
+    const pinDialog = document.getElementById("pinDialog");
+    const pinInput = document.getElementById("pinInput");
+    const pinErr = document.getElementById("pinErr");
+    pinDialog.addEventListener("cancel", e => e.preventDefault());
+
+    function checkAuth() {{
+      if (sessionStorage.getItem("gcw_auth") === PIN_SHA256) return;
+      pinDialog.showModal();
+    }}
+    document.getElementById("pinForm").addEventListener("submit", async e => {{
+      e.preventDefault();
+      const digest = await sha256Hex(pinInput.value.trim());
+      if (digest === PIN_SHA256) {{
+        sessionStorage.setItem("gcw_auth", PIN_SHA256);
+        pinErr.textContent = "";
+        pinInput.value = "";
+        pinDialog.close();
+      }} else {{
+        pinErr.textContent = "Invalid PIN. Please try again.";
+        pinInput.select();
+      }}
+    }});
+    document.getElementById("btnLock").addEventListener("click", () => {{
+      sessionStorage.removeItem("gcw_auth");
+      pinDialog.showModal();
+    }});
+
+    let activeProfile = "ALL";
+    let activeCategory = "ALL";
+    let searchQuery = "";
+    let selectedId = null;
+    let globe = null;
+    let spinning = true;
+
+    function getFiltered() {{
+      const q = searchQuery.trim().toLowerCase();
+      return (DATA.threats || []).filter(t => {{
+        if (activeProfile !== "ALL" && !(t.matched_profiles || []).includes(activeProfile)) return false;
+        if (activeCategory !== "ALL" && t.category !== activeCategory) return false;
+        if (q) {{
+          const hay = `${{t.title}} ${{t.vendor}} ${{t.product}} ${{t.cve}} ${{t.country_name}} ${{t.sector}} ${{t.summary}}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }}
+        return true;
+      }});
+    }}
+
+    function pinColor(t) {{
+      if ((t.matched_profiles || []).length > 0) return "#a855f7";
+      if (t.severity === "CRITICAL") return "#ef4444";
+      if (t.status === "CLAIMED" || t.severity === "HIGH") return "#f59e0b";
+      return "#38bdf8";
+    }}
+
+    function renderStats(list) {{
+      const matched = list.filter(t => (t.matched_profiles || []).length > 0).length;
+      const confirmed = list.filter(t => t.status === "CONFIRMED").length;
+      const updated = (DATA.generated_at_utc || "").slice(0, 16).replace("T", " ") + " UTC";
+      document.getElementById("statsBar").innerHTML = `
+        <span class="stat-pill">Showing: <b>${{list.length}}</b></span>
+        <span class="stat-pill">Stack Matches: <b style="color:#d8b4fe">${{matched}}</b></span>
+        <span class="stat-pill">Confirmed: <b style="color:#34d399">${{confirmed}}</b></span>
+        <span class="stat-pill">Updated: <b>${{updated}}</b></span>
+      `;
+    }}
+
+    function renderProfiles() {{
+      const el = document.getElementById("profileTabs");
+      const total = (DATA.threats || []).length;
+      const buttons = [`<button type="button" class="${{activeProfile === "ALL" ? "active" : ""}}" data-prof="ALL">Global (${{total}})</button>`];
+      for (const p of (DATA.profiles || [])) {{
+        const cnt = (DATA.threats || []).filter(t => (t.matched_profiles || []).includes(p.id)).length;
+        buttons.push(`<button type="button" class="${{activeProfile === p.id ? "active" : ""}}" data-prof="${{p.id}}">${{p.name}} (${{cnt}})</button>`);
+      }}
+      el.innerHTML = buttons.join("");
+      el.querySelectorAll("button").forEach(b => b.addEventListener("click", () => {{
+        activeProfile = b.dataset.prof;
+        renderProfiles();
+        refreshView();
+      }}));
+    }}
+
+    function selectThreat(t) {{
+      selectedId = t.id;
+      const d = document.getElementById("dossierPanel");
+      const matches = (t.matched_profiles || []).length
+        ? `<span class="badge STACK">MATCH: ${{t.matched_profiles.join(", ").toUpperCase()}}</span>`
+        : "";
+      d.innerHTML = `
+        <div class="badges">
+          <span class="badge ${{t.status}}">${{t.status}}</span>
+          <span class="badge ${{t.severity}}">${{t.severity}}</span>
+          <span class="badge">${{t.source}}</span>
+          ${{matches}}
+        </div>
+        <h3>${{t.title}}</h3>
+        <p><b>Target / Vendor:</b> ${{t.vendor}} (${{t.product || "N/A"}}) • <b>Region:</b> ${{t.country_name}} (${{t.published_at || "Recent"}})</p>
+        <p>${{t.summary || ""}}</p>
+        <div class="action-box"><b>Recommended Action:</b> ${{t.action}}</div>
+        <p style="margin-top:8px;"><a href="${{t.url}}" target="_blank" rel="noopener noreferrer" style="color:var(--accent);">Open Primary Advisory / Source &rarr;</a></p>
+      `;
+      if (globe) {{
+        globe.pointOfView({{ lat: t.lat, lng: t.lon, altitude: 1.4 }}, 700);
+      }}
+      document.querySelectorAll(".card").forEach(c => c.classList.toggle("selected", c.dataset.id === t.id));
+    }}
+
+    function renderFeed(list) {{
+      const el = document.getElementById("feedList");
+      el.innerHTML = "";
+      for (const t of list.slice(0, 120)) {{
+        const card = document.createElement("div");
+        const isMatch = (t.matched_profiles || []).length > 0;
+        card.className = `card ${{t.severity}} ${{isMatch ? "MATCHED" : ""}} ${{selectedId === t.id ? "selected" : ""}}`;
+        card.dataset.id = t.id;
+        card.innerHTML = `
+          <div class="badges">
+            <span class="badge ${{t.status}}">${{t.status}}</span>
+            <span class="badge ${{t.severity}}">${{t.severity}}</span>
+            ${{isMatch ? `<span class="badge STACK">STACK MATCH</span>` : ""}}
+          </div>
+          <div class="card-title">${{t.title}}</div>
+          <div class="card-meta"><span>${{t.source}} • ${{t.country_name}}</span><span>${{(t.published_at || "").slice(0, 10)}}</span></div>
+        `;
+        card.addEventListener("click", () => selectThreat(t));
+        el.appendChild(card);
+      }}
+    }}
+
+    function refreshView() {{
+      const list = getFiltered();
+      renderStats(list);
+      renderFeed(list);
+      if (globe) {{
+        globe.pointsData(list);
+        globe.ringsData(list.filter(t => t.severity === "CRITICAL" || (t.matched_profiles || []).length > 0).slice(0, 40));
+      }}
+    }}
+
+    function initGlobe() {{
+      const container = document.getElementById("globeViz");
+      if (typeof Globe === "undefined") {{
+        setTimeout(initGlobe, 150);
+        return;
+      }}
+      globe = Globe()(container)
+        .globeImageUrl("https://unpkg.com/three-globe/example/img/earth-night.jpg")
+        .backgroundColor("rgba(0,0,0,0)")
+        .pointLat("lat")
+        .pointLng("lon")
+        .pointColor(pinColor)
+        .pointAltitude(d => (d.matched_profiles || []).length > 0 ? 0.08 : 0.03)
+        .pointRadius(d => d.severity === "CRITICAL" ? 0.45 : 0.32)
+        .pointLabel(d => `<b>${{d.title}}</b><br/>${{d.source}} • ${{d.status}} • ${{d.country_name}}`)
+        .onPointClick(selectThreat)
+        .ringLat("lat")
+        .ringLng("lon")
+        .ringColor(d => () => pinColor(d))
+        .ringMaxRadius(2.8)
+        .ringPropagationSpeed(1.5)
+        .ringRepeatPeriod(1400);
+
+      globe.controls().autoRotate = true;
+      globe.controls().autoRotateSpeed = 0.45;
+      globe.pointOfView({{ lat: 52, lng: -95, altitude: 1.65 }});
+      window.addEventListener("resize", () => {{
+        globe.width(container.clientWidth);
+        globe.height(container.clientHeight);
+      }});
+      refreshView();
+    }}
+
+    document.getElementById("catFilter").addEventListener("change", e => {{
+      activeCategory = e.target.value;
+      refreshView();
+    }});
+    document.getElementById("searchInput").addEventListener("input", e => {{
+      searchQuery = e.target.value;
+      refreshView();
+    }});
+    document.querySelectorAll("[data-pov]").forEach(b => b.addEventListener("click", () => {{
+      if (!globe) return;
+      const povs = {{
+        ca: {{ lat: 54, lng: -96, altitude: 1.35 }},
+        global: {{ lat: 30, lng: -20, altitude: 2.2 }},
+        na: {{ lat: 42, lng: -98, altitude: 1.5 }},
+        eu: {{ lat: 50, lng: 10, altitude: 1.4 }},
+        apac: {{ lat: 28, lng: 115, altitude: 1.6 }},
+      }};
+      globe.pointOfView(povs[b.dataset.pov], 800);
+    }}));
+    document.getElementById("btnSpin").addEventListener("click", e => {{
+      spinning = !spinning;
+      if (globe) globe.controls().autoRotate = spinning;
+      e.target.textContent = spinning ? "Pause Spin" : "Resume Spin";
+    }});
+
+    const briefDialog = document.getElementById("briefDialog");
+    document.getElementById("btnBrief").addEventListener("click", () => {{
+      const list = getFiltered().slice(0, 12);
+      const profName = activeProfile === "ALL" ? "Global Watch" : activeProfile.toUpperCase();
+      const lines = [
+        `GLOBAL CYBER WATCHTOWER — TEAM THREAT BRIEF`,
+        `Profile: ${{profName}} | Generated: ${{(DATA.generated_at_utc || "").slice(0, 16)}} UTC`,
+        `Total Filtered Alerts: ${{getFiltered().length}}`,
+        `--------------------------------------------------`,
+      ];
+      list.forEach((t, i) => {{
+        lines.push(`${{i + 1}}. [${{t.status}} / ${{t.severity}}] ${{t.title}}`);
+        lines.push(`   Region: ${{t.country_name}} | Source: ${{t.source}}`);
+        lines.push(`   Action: ${{t.action}}`);
+        lines.push(`   Ref: ${{t.url}}`);
+      }});
+      document.getElementById("briefText").value = lines.join("\\n");
+      briefDialog.showModal();
+    }});
+    document.getElementById("btnCopyBrief").addEventListener("click", async e => {{
+      await navigator.clipboard.writeText(document.getElementById("briefText").value);
+      e.target.textContent = "Copied!";
+      setTimeout(() => {{ e.target.textContent = "Copy Brief"; }}, 1500);
+    }});
+
+    renderProfiles();
+    refreshView();
+    initGlobe();
+    checkAuth();
+  </script>
+</body>
+</html>
+"""
+    DEPLOY_DIR.mkdir(parents=True, exist_ok=True)
+    OUTPUT_HTML.write_text(html, encoding="utf-8")
+    print(f"[build_cloudflare] Built {OUTPUT_HTML} ({OUTPUT_HTML.stat().st_size:,} bytes, SHA-256 PIN gate active)")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

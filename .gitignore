@@ -1,0 +1,11 @@
+# Python / Node / Cloudflare
+.venv/
+__pycache__/
+*.pyc
+node_modules/
+.wrangler/
+.env
+*.db
+*.sqlite
+logs/
+dist/

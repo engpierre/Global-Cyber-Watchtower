@@ -1,0 +1,35 @@
+{
+  "profiles": [
+    {
+      "id": "ca_infra",
+      "name": "Canadian Infrastructure",
+      "description": "Canadian energy, grid, telecom, utilities, transport, healthcare, and OT/ICS infrastructure",
+      "keywords": [
+        "canada", "canadian", ".ca", "ontario", "quebec", "québec", "alberta",
+        "british columbia", "hydro", "enbridge", "rogers", "bell", "telus",
+        "siemens", "schneider", "rockwell", "honeywell", "abb", "scada", "ics",
+        "fortinet", "fortios", "cisco", "palo alto", "pan-os", "vmware", "esxi",
+        "ivanti", "citrix", "veeam", "microsoft", "linux", "cccs"
+      ],
+      "countries": ["CA"],
+      "sectors": [
+        "Energy", "Utilities", "Telecommunications", "Transportation",
+        "Healthcare", "Finance", "Manufacturing", "Government", "Canadian Cyber Centre"
+      ]
+    },
+    {
+      "id": "ca_gov_supply",
+      "name": "CA Gov & Supply Chain",
+      "description": "Canadian federal/provincial government agencies and service-provider IT/cloud supply chain",
+      "keywords": [
+        "government", "public sector", "gc.ca", "municipal", "ministry", "agency",
+        "canada", "canadian", "cccs", "microsoft 365", "exchange", "sharepoint",
+        "azure", "entra", "aws", "okta", "servicenow", "salesforce", "sap",
+        "oracle", "cisco", "fortinet", "crowdstrike", "sentinelone", "cloudflare",
+        "github", "npm", "python", "linux", "apache"
+      ],
+      "countries": ["CA", "US"],
+      "sectors": ["Government", "Public Sector", "IT Services", "Technology", "Defense", "Canadian Cyber Centre"]
+    }
+  ]
+}
