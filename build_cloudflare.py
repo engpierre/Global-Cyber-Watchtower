@@ -211,7 +211,7 @@ def main() -> int:
     .dot {{ display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; }}
     .side {{
       display: grid;
-      grid-template-rows: 1fr auto;
+      grid-template-rows: 1fr;
       border-left: 1px solid var(--border);
       background: var(--panel);
       min-height: 0;
@@ -251,24 +251,86 @@ def main() -> int:
     .badge.STACK {{ background: rgba(168, 85, 247, 0.25); color: #e9d5ff; }}
     .card-title {{ font-size: 13.5px; font-weight: 600; line-height: 1.35; margin-bottom: 4px; }}
     .card-meta {{ font-size: 11.5px; color: var(--muted); display: flex; justify-content: space-between; gap: 8px; }}
-    .dossier {{
-      border-top: 1px solid var(--border);
-      background: #090f1e;
-      padding: 12px 14px;
-      max-height: 38dvh;
-      overflow-y: auto;
-    }}
-    .dossier h3 {{ margin: 0 0 6px 0; font-size: 14px; color: #fff; }}
-    .dossier p {{ margin: 5px 0; font-size: 12.5px; color: #cbd5e1; line-height: 1.45; }}
     .action-box {{
       margin-top: 8px;
-      padding: 8px 10px;
-      border-radius: 8px;
+      padding: 12px 14px;
+      border-radius: 10px;
       background: rgba(16, 185, 129, 0.1);
       border: 1px solid rgba(16, 185, 129, 0.35);
-      font-size: 12px;
+      font-size: 14.5px;
+      line-height: 1.5;
       color: #a7f3d0;
     }}
+    #incidentDialog[open] {{
+      max-width: 740px;
+      padding: 24px 26px;
+      max-height: 88dvh;
+      overflow-y: auto;
+    }}
+    .inc-head {{
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+    }}
+    .inc-close {{
+      padding: 4px 10px;
+      font-size: 18px;
+      line-height: 1;
+      border-radius: 8px;
+    }}
+    #incidentTitle {{
+      margin: 10px 0 8px 0;
+      font-size: 20px;
+      line-height: 1.3;
+      color: #fff;
+    }}
+    .inc-meta {{
+      font-size: 14px;
+      color: var(--muted);
+      margin-bottom: 14px;
+      line-height: 1.45;
+    }}
+    .inc-section {{
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 12px;
+      font-size: 15px;
+      line-height: 1.55;
+      color: #e2e8f0;
+    }}
+    .inc-label {{
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--accent);
+      margin-bottom: 6px;
+    }}
+    .inc-footer {{
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 16px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }}
+    .inc-link {{
+      display: inline-block;
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--accent);
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 600;
+    }}
+    .inc-link:hover {{ border-color: var(--accent); }}
     /* Native modal dialog rules per modern-web-guidance */
     dialog[open] {{
       background: var(--panel);
@@ -358,10 +420,6 @@ def main() -> int:
 
       <aside class="side">
         <div class="feed-list scroller" id="feedList"></div>
-        <div class="dossier scroller" id="dossierPanel">
-          <h3>Select a threat pin or card</h3>
-          <p>Click any globe marker or alert card to inspect verification status, affected vendors, and mitigation steps.</p>
-        </div>
       </aside>
     </main>
   </div>
@@ -387,6 +445,39 @@ def main() -> int:
       <form method="dialog" style="margin:0;">
         <button value="close">Close</button>
       </form>
+    </div>
+  </dialog>
+
+  <dialog id="incidentDialog" class="scroller" closedby="any" aria-labelledby="incidentTitle">
+    <div class="inc-head">
+      <div class="badges" id="incBadges"></div>
+      <form method="dialog" style="margin:0;">
+        <button value="close" class="inc-close" aria-label="Close incident report" autofocus>&times;</button>
+      </form>
+    </div>
+    <h1 id="incidentTitle"></h1>
+    <div class="inc-meta" id="incMeta"></div>
+    <div class="inc-section">
+      <div class="inc-label">What Happened</div>
+      <div id="incSummary"></div>
+    </div>
+    <div class="action-box">
+      <div class="inc-label" style="color:#34d399;">Recommended Action</div>
+      <div id="incAction"></div>
+    </div>
+    <div class="inc-footer">
+      <div class="btn-group" style="align-items:center;">
+        <button type="button" id="btnPrevInc">&larr; Prev</button>
+        <span id="incPos" style="font-size:12.5px;color:var(--muted);padding:0 4px;"></span>
+        <button type="button" id="btnNextInc">Next &rarr;</button>
+      </div>
+      <div class="btn-group" style="align-items:center;">
+        <button type="button" id="btnCopyInc" class="primary">Copy 1-Incident Brief</button>
+        <a id="incLink" class="inc-link" href="#" target="_blank" rel="noopener noreferrer">Open Official Advisory &rarr;</a>
+        <form method="dialog" style="margin:0;">
+          <button value="close">Close</button>
+        </form>
+      </div>
     </div>
   </dialog>
 
@@ -440,11 +531,18 @@ def main() -> int:
       pinDialog.showModal();
     }});
 
+    function escapeHtml(s) {{
+      return String(s ?? "").replace(/[&<>"']/g, ch => (
+        {{ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }}[ch]
+      ));
+    }}
+
     let activeProfile = "ALL";
     let activeCategory = "ALL";
     let activeHours = "ALL";
     let searchQuery = "";
     let selectedId = null;
+    let currentThreat = null;
     let globe = null;
     let spinning = false;
 
@@ -512,34 +610,75 @@ def main() -> int:
       }}));
     }}
 
+    const incidentDialog = document.getElementById("incidentDialog");
+    incidentDialog.addEventListener("close", () => {{
+      incidentDialog.returnValue = "";
+    }});
+
     function selectThreat(t) {{
       selectedId = t.id;
-      const d = document.getElementById("dossierPanel");
+      currentThreat = t;
       const matches = (t.matched_profiles || []).length
-        ? `<span class="badge STACK">MATCH: ${{t.matched_profiles.join(", ").toUpperCase()}}</span>`
+        ? `<span class="badge STACK">MATCH: ${{escapeHtml(t.matched_profiles.join(", ").toUpperCase())}}</span>`
         : "";
       const epss = typeof t.epss_prob === "number"
-        ? `<span class="badge" style="background:rgba(239,68,68,0.18);color:#fca5a5;">EPSS ${{t.epss_prob}}%</span>`
+        ? `<span class="badge" style="background:rgba(239,68,68,0.18);color:#fca5a5;">EPSS ${{t.epss_prob}}% (${{t.epss_percentile}}th pct)</span>`
         : "";
-      d.innerHTML = `
-        <div class="badges">
-          <span class="badge ${{t.status}}">${{t.status}}</span>
-          <span class="badge ${{t.severity}}">${{t.severity}}</span>
-          <span class="badge">${{t.source}}</span>
-          ${{epss}}
-          ${{matches}}
-        </div>
-        <h3>${{t.title}}</h3>
-        <p><b>Affected:</b> ${{t.affected_label || t.vendor}} • <b>Region:</b> ${{t.country_name}} (${{t.published_at || "Recent"}})</p>
-        <p>${{t.summary || ""}}</p>
-        <div class="action-box"><b>Recommended Action:</b> ${{t.action}}</div>
-        <p style="margin-top:8px;"><a href="${{t.url}}" target="_blank" rel="noopener noreferrer" style="color:var(--accent);">Open Primary Advisory / Source &rarr;</a></p>
+      document.getElementById("incBadges").innerHTML = `
+        <span class="badge ${{escapeHtml(t.status)}}">${{escapeHtml(t.status)}}</span>
+        <span class="badge ${{escapeHtml(t.severity)}}">${{escapeHtml(t.severity)}}</span>
+        <span class="badge">${{escapeHtml(t.source)}}</span>
+        ${{epss}}
+        ${{matches}}
       `;
+      document.getElementById("incidentTitle").textContent = t.title || "";
+      document.getElementById("incMeta").innerHTML =
+        `<b>Affected:</b> ${{escapeHtml(t.affected_label || t.vendor)}} &bull; ` +
+        `<b>Region:</b> ${{escapeHtml(t.country_name)}} &bull; ` +
+        `<b>Date:</b> ${{escapeHtml(t.published_at || "Recent")}}`;
+      document.getElementById("incSummary").textContent = t.summary || "No additional summary provided.";
+      document.getElementById("incAction").textContent = t.action || "";
+      document.getElementById("incLink").href = t.url || "#";
+
+      const list = getFiltered();
+      const idx = list.findIndex(x => x.id === t.id);
+      const posEl = document.getElementById("incPos");
+      const prevBtn = document.getElementById("btnPrevInc");
+      const nextBtn = document.getElementById("btnNextInc");
+      if (idx >= 0 && list.length > 0) {{
+        posEl.textContent = `${{idx + 1}} / ${{list.length}}`;
+        prevBtn.disabled = list.length <= 1;
+        nextBtn.disabled = list.length <= 1;
+      }} else {{
+        posEl.textContent = "";
+        prevBtn.disabled = true;
+        nextBtn.disabled = true;
+      }}
+
       if (globe) {{
-        globe.pointOfView({{ lat: t.lat, lng: t.lon, altitude: 1.4 }}, 700);
+        globe.pointOfView({{ lat: t.lat, lng: t.lon, altitude: 1.45 }}, 700);
       }}
       document.querySelectorAll(".card").forEach(c => c.classList.toggle("selected", c.dataset.id === t.id));
+      if (!incidentDialog.open) {{
+        incidentDialog.showModal();
+      }}
     }}
+
+    function stepIncident(delta) {{
+      const list = getFiltered();
+      if (!list.length || !currentThreat) return;
+      const idx = list.findIndex(x => x.id === currentThreat.id);
+      const nextIdx = idx < 0 ? 0 : (idx + delta + list.length) % list.length;
+      selectThreat(list[nextIdx]);
+    }}
+    document.getElementById("btnPrevInc").addEventListener("click", () => stepIncident(-1));
+    document.getElementById("btnNextInc").addEventListener("click", () => stepIncident(1));
+    document.getElementById("btnCopyInc").addEventListener("click", async e => {{
+      if (!currentThreat) return;
+      await navigator.clipboard.writeText(formatBriefCard(1, currentThreat));
+      e.target.textContent = "Copied!";
+      setTimeout(() => {{ e.target.textContent = "Copy 1-Incident Brief"; }}, 1500);
+    }});
 
     function renderFeed(list) {{
       const el = document.getElementById("feedList");
