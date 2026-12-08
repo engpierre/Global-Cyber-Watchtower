@@ -320,7 +320,9 @@ def main() -> int:
       <select id="catFilter" aria-label="Filter by threat category">
         <option value="ALL">All Categories</option>
         <option value="CCCS">CCCS Canada (Confirmed)</option>
-        <option value="KEV">CISA KEV (Confirmed)</option>
+        <option value="ICS">CISA ICS / OT (Industrial)</option>
+        <option value="KEV">CISA KEV (Actively Exploited)</option>
+        <option value="SEC_8K">SEC 8-K Cyber Disclosures</option>
         <option value="RANSOMWARE">Ransomware (Claimed)</option>
         <option value="BOTNET_C2">Botnet C2 (Confirmed)</option>
         <option value="ADVISORY">Advisories (Reported)</option>
@@ -492,11 +494,15 @@ def main() -> int:
       const matches = (t.matched_profiles || []).length
         ? `<span class="badge STACK">MATCH: ${{t.matched_profiles.join(", ").toUpperCase()}}</span>`
         : "";
+      const epss = typeof t.epss_prob === "number"
+        ? `<span class="badge" style="background:rgba(239,68,68,0.18);color:#fca5a5;">EPSS ${{t.epss_prob}}%</span>`
+        : "";
       d.innerHTML = `
         <div class="badges">
           <span class="badge ${{t.status}}">${{t.status}}</span>
           <span class="badge ${{t.severity}}">${{t.severity}}</span>
           <span class="badge">${{t.source}}</span>
+          ${{epss}}
           ${{matches}}
         </div>
         <h3>${{t.title}}</h3>
@@ -517,12 +523,14 @@ def main() -> int:
       for (const t of list.slice(0, 120)) {{
         const card = document.createElement("div");
         const isMatch = (t.matched_profiles || []).length > 0;
+        const epssTag = typeof t.epss_prob === "number" ? `<span class="badge">EPSS ${{t.epss_prob}}%</span>` : "";
         card.className = `card ${{t.severity}} ${{isMatch ? "MATCHED" : ""}} ${{selectedId === t.id ? "selected" : ""}}`;
         card.dataset.id = t.id;
         card.innerHTML = `
           <div class="badges">
             <span class="badge ${{t.status}}">${{t.status}}</span>
             <span class="badge ${{t.severity}}">${{t.severity}}</span>
+            ${{epssTag}}
             ${{isMatch ? `<span class="badge STACK">STACK MATCH</span>` : ""}}
           </div>
           <div class="card-title">${{t.title}}</div>
@@ -617,9 +625,10 @@ def main() -> int:
       const statusLabel = t.status === "CONFIRMED"
         ? (t.category === "CCCS" ? "CONFIRMED (Canadian Cyber Centre)" : "CONFIRMED (Actively Exploited)")
         : (t.status === "CLAIMED" ? "CLAIMED (Unverified Ransomware Leak)" : "REPORTED (Critical Advisory)");
+      const epssText = typeof t.epss_prob === "number" ? ` | EPSS Exploit Prob: ${{t.epss_prob}}% (${{t.epss_percentile}}th pct)` : "";
       const out = [
         `${{idx}}. ${{t.title}}`,
-        `   • Status:        ${{statusLabel}} [${{t.severity}}]`,
+        `   • Status:        ${{statusLabel}} [${{t.severity}}]${{epssText}}`,
         `   • Affected:      ${{t.affected_label || t.vendor}}`,
       ];
       if (matchNames.length) {{
@@ -638,17 +647,19 @@ def main() -> int:
       const profName = profObj ? profObj.name : "Global Watch";
       const kevCnt = all.filter(t => t.category === "KEV").length;
       const cccsCnt = all.filter(t => t.category === "CCCS").length;
+      const icsCnt = all.filter(t => t.category === "ICS").length;
+      const secCnt = all.filter(t => t.category === "SEC_8K").length;
       const rwCnt = all.filter(t => t.category === "RANSOMWARE").length;
       const advCnt = all.filter(t => t.category === "ADVISORY").length;
 
       const secConfirmed = all.filter(t => t.status === "CONFIRMED").slice(0, 6);
-      const secBreaches = all.filter(t => t.category === "RANSOMWARE").slice(0, 4);
+      const secBreaches = all.filter(t => t.category === "RANSOMWARE" || t.category === "SEC_8K").slice(0, 5);
       const secAdvisories = all.filter(t => t.category === "ADVISORY").slice(0, 4);
 
       const lines = [
         `GLOBAL CYBER WATCHTOWER — EXECUTIVE TEAM BRIEF`,
         `Profile: ${{profName}} | Generated: ${{(DATA.generated_at_utc || "").slice(0, 16).replace("T", " ")}} UTC`,
-        `Rollup: ${{kevCnt}} Active Exploits (CISA KEV) | ${{cccsCnt}} Canadian Alerts (CCCS) | ${{rwCnt}} Ransomware Claims | ${{advCnt}} Advisories`,
+        `Rollup: ${{kevCnt}} CISA KEV | ${{cccsCnt}} CCCS Canada | ${{icsCnt}} CISA ICS/OT | ${{secCnt}} SEC 8-K | ${{rwCnt}} Ransomware | ${{advCnt}} Advisories`,
         `====================================================================`,
       ];
 

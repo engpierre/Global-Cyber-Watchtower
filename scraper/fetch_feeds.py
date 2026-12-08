@@ -318,23 +318,33 @@ def fetch_ransomware_live(limit: int = 50) -> list[dict[str, Any]]:
     return items
 
 
-def fetch_feodo_c2(limit: int = 40) -> list[dict[str, Any]]:
-    url = "https://feodotracker.abuse.ch/downloads/ipblocklist_recommended.json"
+def fetch_feodo_c2(limit: int = 25) -> list[dict[str, Any]]:
+    url = "https://feodotracker.abuse.ch/downloads/ipblocklist.json"
     data = _fetch_json(url)
     if not isinstance(data, list):
         return []
+    # Prioritize online C2s, then most recently seen
+    data_sorted = sorted(
+        data,
+        key=lambda x: (0 if str(x.get("status", "")).lower() == "online" else 1, str(x.get("last_online") or "")),
+        reverse=False,
+    )
+    online = [x for x in data if str(x.get("status", "")).lower() == "online"]
+    recent = sorted(data, key=lambda x: str(x.get("last_online") or x.get("first_seen") or ""), reverse=True)
+    picked = (online + [x for x in recent if x not in online])[:limit]
     items: list[dict[str, Any]] = []
-    for v in data[:limit]:
+    for v in picked:
         ip = str(v.get("ip_address", ""))
         port = str(v.get("port", ""))
         malware = str(v.get("malware", "Botnet C2"))
+        st = str(v.get("status") or "unknown").lower()
         cc_raw = str(v.get("country") or "").upper()
         cc, cname, lat, lon = _resolve_geo(cc_raw, "")
         as_name = str(v.get("as_name") or "")
         items.append(
             {
                 "id": f"C2-{ip}-{port}",
-                "title": f"Active {malware} Botnet C2 Server ({ip}:{port})",
+                "title": f"{'Active' if st == 'online' else 'Tracked'} {malware} Botnet C2 ({ip}:{port})",
                 "category": "BOTNET_C2",
                 "source": "Abuse.ch Feodo",
                 "status": "CONFIRMED",
@@ -349,12 +359,156 @@ def fetch_feodo_c2(limit: int = 40) -> list[dict[str, Any]]:
                 "lat": lat,
                 "lon": lon,
                 "published_at": str(v.get("last_online") or v.get("first_seen") or ""),
-                "summary": f"Active {malware} command-and-control server observed at {ip}:{port} ({as_name or 'external host'}), used to control infected machines.",
+                "summary": f"{'Active' if st == 'online' else 'Recently observed'} {malware} command-and-control server at {ip}:{port} ({as_name or 'external host'}), used to control infected devices.",
                 "action": f"Block traffic to/from {ip}:{port} at your perimeter firewall and check SIEM logs for past connections.",
                 "url": "https://feodotracker.abuse.ch/",
             }
         )
     return items
+
+
+def fetch_cisa_ics(limit: int = 18) -> list[dict[str, Any]]:
+    """Fetches latest 2026 CISA ICS / OT Advisories from official cisagov/CSAF GitHub repository."""
+    idx_url = "https://api.github.com/repos/cisagov/CSAF/contents/csaf_files/OT/white/2026"
+    files = _fetch_json(idx_url)
+    if not isinstance(files, list):
+        return []
+    items: list[dict[str, Any]] = []
+    for fmeta in reversed(files[-limit:]):
+        dl = fmeta.get("download_url")
+        if not dl:
+            continue
+        try:
+            doc = _fetch_json(dl, timeout=12)
+        except Exception:
+            continue
+        meta = doc.get("document") or {}
+        title = str(meta.get("title") or fmeta.get("name", "ICS Advisory"))
+        pub = str((meta.get("tracking") or {}).get("current_release_date") or "")[:19]
+        notes = meta.get("notes") or []
+        summary_txt = ""
+        for n in notes:
+            if isinstance(n, dict) and n.get("category") in ("summary", "general", "description"):
+                summary_txt = str(n.get("text") or "")
+                if summary_txt:
+                    break
+        vulns = doc.get("vulnerabilities") or []
+        cve = ""
+        if vulns and isinstance(vulns, list):
+            cve = str(vulns[0].get("cve") or "")
+        refs = meta.get("references") or []
+        adv_url = f"https://www.cisa.gov/news-events/ics-advisories/{fmeta['name'].replace('.json', '')}"
+        for r in refs:
+            if isinstance(r, dict) and str(r.get("url", "")).startswith("https://www.cisa.gov/"):
+                adv_url = str(r["url"])
+                break
+        cc, cname, lat, lon = _resolve_geo(None, f"{title} {summary_txt}")
+        items.append(
+            {
+                "id": f"ICS-{fmeta['name'].replace('.json', '')}",
+                "title": f"[ICS/OT] {title}" + (f" ({cve})" if cve else ""),
+                "category": "ICS",
+                "source": "CISA ICS/OT",
+                "status": "CONFIRMED",
+                "severity": "CRITICAL" if "critical" in summary_txt.lower() else "HIGH",
+                "vendor": title.split()[0] if title else "ICS Vendor",
+                "product": title,
+                "affected_label": f"OT/ICS — {title}",
+                "sector": "Energy / Industrial OT",
+                "cve": cve,
+                "country_code": cc,
+                "country_name": cname,
+                "lat": lat,
+                "lon": lon,
+                "published_at": pub,
+                "summary": _clean_sentence(summary_txt or f"Official CISA Industrial Control Systems (ICS/OT) advisory for {title}.", 280),
+                "action": f"Check if {title} OT/SCADA equipment is deployed and apply vendor network segmentation or firmware updates.",
+                "url": adv_url,
+            }
+        )
+    return items
+
+
+def fetch_sec_8k_cyber(limit: int = 15) -> list[dict[str, Any]]:
+    """Fetches SEC Form 8-K Item 1.05 material cybersecurity incident disclosures."""
+    url = "https://efts.sec.gov/LATEST/search-index?q=%22Item%201.05%22&forms=8-K&dateRange=custom&startdt=2026-01-01"
+    req = urllib.request.Request(
+        url,
+        headers={"User-Agent": "GlobalCyberWatchtower/1.0 (admin@globalcyberwatchtower.org)", "Accept": "application/json"},
+    )
+    with urllib.request.urlopen(req, timeout=20) as resp:
+        data = json.loads(resp.read().decode("utf-8", errors="replace"))
+    hits = ((data.get("hits") or {}).get("hits") or [])
+    # Sort newest file_date first
+    hits_sorted = sorted(hits, key=lambda h: str((h.get("_source") or {}).get("file_date") or ""), reverse=True)[:limit]
+    items: list[dict[str, Any]] = []
+    for h in hits_sorted:
+        src = h.get("_source") or {}
+        names = src.get("display_names") or []
+        comp = str(names[0]) if names else "Public Company"
+        comp_clean = re.sub(r"\s*\(CIK\s+\d+\)", "", comp).strip()
+        fdate = str(src.get("file_date") or "")
+        states = src.get("biz_states") or []
+        st_code = str(states[0]) if states else "US"
+        adsh = str(src.get("adsh") or "")
+        ciks = src.get("ciks") or []
+        cik_num = str(int(ciks[0])) if ciks else ""
+        sec_url = (
+            f"https://www.sec.gov/Archives/edgar/data/{cik_num}/{adsh.replace('-', '')}"
+            if cik_num and adsh
+            else "https://www.sec.gov/edgar/searchedgar/companysearch"
+        )
+        items.append(
+            {
+                "id": f"SEC8K-{adsh or abs(hash(comp_clean + fdate))}",
+                "title": f"{comp_clean} — SEC 8-K Item 1.05 Cyber Incident Disclosure",
+                "category": "SEC_8K",
+                "source": "SEC EDGAR 8-K",
+                "status": "CONFIRMED",
+                "severity": "HIGH",
+                "vendor": comp_clean,
+                "product": "Item 1.05 Material Cyber Filing",
+                "affected_label": f"{comp_clean} ({st_code}) — Public Filing",
+                "sector": "Public Company / Disclosure",
+                "cve": "",
+                "country_code": "US",
+                "country_name": f"United States ({st_code})",
+                "lat": 38.9072,
+                "lon": -77.0369,
+                "published_at": fdate,
+                "summary": f"{comp_clean} filed an official SEC Form 8-K (Item 1.05) disclosing a material cybersecurity incident on {fdate}.",
+                "action": f"Review whether {comp_clean} is a vendor or partner in your supply chain and inspect the Form 8-K filing for impact scope.",
+                "url": sec_url,
+            }
+        )
+    return items
+
+
+def enrich_epss(items: list[dict[str, Any]]) -> int:
+    """Queries FIRST.org EPSS API to attach exploitation probability (%) to CVE records."""
+    cves = sorted({str(it.get("cve") or "").upper() for it in items if str(it.get("cve") or "").upper().startswith("CVE-")})
+    if not cves:
+        return 0
+    epss_map: dict[str, tuple[float, float]] = {}
+    for i in range(0, len(cves), 50):
+        chunk = ",".join(cves[i : i + 50])
+        try:
+            data = _fetch_json(f"https://api.first.org/data/v1/epss?cve={chunk}", timeout=12)
+            for row in data.get("data") or []:
+                c = str(row.get("cve") or "").upper()
+                if c:
+                    epss_map[c] = (float(row.get("epss") or 0.0), float(row.get("percentile") or 0.0))
+        except Exception:
+            continue
+    enriched = 0
+    for it in items:
+        c = str(it.get("cve") or "").upper()
+        if c in epss_map:
+            prob, pct = epss_map[c]
+            it["epss_prob"] = round(prob * 100.0, 2)
+            it["epss_percentile"] = round(pct * 100.0, 1)
+            enriched += 1
+    return enriched
 
 
 def fetch_github_advisories(limit: int = 30) -> list[dict[str, Any]]:
@@ -473,7 +627,9 @@ def main() -> int:
 
     for name, fn in (
         ("CCCS (Canada)", fetch_cccs_alerts),
+        ("CISA ICS/OT", fetch_cisa_ics),
         ("CISA KEV", fetch_cisa_kev),
+        ("SEC EDGAR 8-K", fetch_sec_8k_cyber),
         ("Ransomware.live", fetch_ransomware_live),
         ("Abuse.ch Feodo", fetch_feodo_c2),
         ("GitHub Advisories", fetch_github_advisories),
@@ -486,6 +642,10 @@ def main() -> int:
         except (urllib.error.URLError, TimeoutError, ValueError) as exc:
             feed_stats[name] = 0
             print(f"[fetch_feeds] WARN {name} failed: {exc}", flush=True)
+
+    # Enrich CVE records with FIRST.org EPSS exploitation probability
+    epss_count = enrich_epss(all_items)
+    print(f"[fetch_feeds] FIRST EPSS enriched {epss_count} CVE records", flush=True)
 
     # Tag profile matches + slight jitter for overlapping country centroids so globe pins separate cleanly
     seen_coords: dict[tuple[float, float], int] = {}
