@@ -91,7 +91,7 @@ def main() -> int:
     }}
     .app {{
       display: grid;
-      grid-template-rows: auto auto 1fr;
+      grid-template-rows: auto auto auto auto auto 1fr;
       height: 100dvh;
       overflow: hidden;
     }}
@@ -212,14 +212,84 @@ def main() -> int:
     }}
     button.primary:hover {{ background: #075985; }}
     input[type="search"] {{
-      min-width: 230px;
-      flex: 1;
-      max-width: 340px;
+      min-width: 170px;
+      flex: 0 1 220px;
+      max-width: 240px;
+    }}
+    .search-label {{
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--muted);
+    }}
+    #entity-quick-select {{
+      min-block-size: 36px;
+      max-width: 270px;
+    }}
+    .quick-chips-bar[hidden] {{ display: none; }}
+    .quick-chips-bar {{
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      padding: 6px 18px;
+      background: #080d1a;
+      border-bottom: 1px solid var(--border);
+    }}
+    .quick-chips-label {{
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      margin-right: 4px;
+    }}
+    .quick-chip-active {{
+      background: rgba(56, 189, 248, 0.24) !important;
+      border-color: #38bdf8 !important;
+      color: #ffffff !important;
+      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.55);
+    }}
+    .quick-reset-btn {{
+      margin-left: auto;
+      min-block-size: 28px;
+      min-inline-size: 28px;
+      padding: 2px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--panel-2);
+      border: 1px solid var(--control-border);
+      color: #cbd5e1;
+    }}
+    .quick-reset-btn.is-filtered {{
+      background: #0369a1;
+      border-color: #38bdf8;
+      color: #ffffff;
+      font-weight: 700;
+    }}
+    .quick-reset-btn.is-filtered:hover {{
+      background: #075985;
     }}
     main {{
       display: grid;
       grid-template-columns: minmax(0, 1fr) 440px;
       min-height: 0;
+    }}
+    @media (max-width: 1440px) {{
+      main {{ grid-template-columns: minmax(0, 1fr) 360px; }}
+      .toolbar {{ gap: 8px; padding: 6px 14px; }}
+      #entity-quick-select {{ max-width: 220px; }}
+      input[type="search"] {{ min-width: 150px; flex: 0 1 180px; }}
+    }}
+    @media (max-width: 1200px) {{
+      main {{ grid-template-columns: minmax(0, 1fr) 330px; }}
+      .legend {{ gap: 8px; padding: 6px 9px; font-size: 11px; }}
+    }}
+    @media (max-height: 780px) {{
+      .app {{ height: auto; min-height: 100dvh; overflow-y: auto; }}
+      main {{ min-height: 480px; }}
+      .globe-wrap {{ min-height: 460px; }}
+      .side {{ max-height: 75dvh; }}
     }}
     @media (max-width: 960px) {{
       main {{ grid-template-columns: 1fr; grid-template-rows: 46dvh 1fr; }}
@@ -413,6 +483,166 @@ def main() -> int:
       font-weight: 600;
     }}
     .inc-link:hover {{ border-color: var(--accent); }}
+    .pivot-banner[hidden] {{ display: none; }}
+    .pivot-banner {{
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 8px 18px;
+      background: rgba(15, 23, 42, 0.96);
+      border-bottom: 1px solid var(--accent);
+      font-size: 13px;
+      color: #f8fafc;
+    }}
+    .pivot-title {{ font-weight: 600; }}
+    .ent-chips {{
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin: 0 0 12px 0;
+    }}
+    .ent-chip {{
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      min-block-size: 32px;
+      min-inline-size: 32px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 700;
+      background: #0f172a;
+      cursor: pointer;
+    }}
+    .ent-cves {{ color: #38BDF8; border-color: #38BDF8; }}
+    .ent-suppliers {{ color: #F59E0B; border-color: #F59E0B; }}
+    .ent-companies {{ color: #F87171; border-color: #F87171; }}
+    .ent-actors {{ color: #C084FC; border-color: #C084FC; }}
+    .inc-linked[hidden] {{ display: none; }}
+    .inc-linked {{
+      margin-top: 12px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }}
+    .linked-list {{
+      list-style: none;
+      margin: 6px 0 0 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 190px;
+      overflow-y: auto;
+    }}
+    .linked-row {{
+      width: 100%;
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      padding: 7px 10px;
+      border-radius: 8px;
+      background: #0c1222;
+      border: 1px solid var(--control-border);
+      font-size: 12.5px;
+      min-block-size: 36px;
+    }}
+    .linked-row:hover {{ border-color: var(--accent); }}
+    .area-strip[hidden] {{ display: none; }}
+    .area-strip {{
+      display: grid;
+      grid-template-columns: 1.25fr 1.15fr 1fr 1fr;
+      gap: 10px;
+      align-items: stretch;
+      padding: 8px 18px;
+      background: #0a1020;
+      border-bottom: 1px solid var(--border);
+    }}
+    @media (max-width: 1100px) {{
+      .area-strip {{ grid-template-columns: 1fr 1fr; }}
+    }}
+    @media (max-width: 700px) {{
+      .area-strip {{ grid-template-columns: 1fr; }}
+    }}
+    .area-block {{
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 8px 10px;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 5px;
+    }}
+    .area-top {{
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }}
+    .area-k {{
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--accent);
+    }}
+    .area-split {{
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 13px;
+      color: var(--text);
+    }}
+    .area-hint {{
+      font-size: 11px;
+      color: var(--muted);
+      line-height: 1.3;
+    }}
+    .spark-row {{
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }}
+    .delta-badge {{
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-size: 11.5px;
+      font-weight: 700;
+      white-space: nowrap;
+      background: #1e293b;
+      color: #cbd5e1;
+    }}
+    .delta-badge.up {{ background: rgba(239, 68, 68, 0.22); color: #fca5a5; }}
+    .delta-badge.down {{ background: rgba(16, 185, 129, 0.2); color: #34d399; }}
+    .pill-row {{ display: flex; gap: 5px; flex-wrap: wrap; }}
+    .cat-pill {{
+      min-block-size: 28px;
+      min-inline-size: 28px;
+      padding: 3px 8px;
+      font-size: 11.5px;
+      border-radius: 6px;
+      border: 1px solid var(--control-border);
+      background: #0c1222;
+      color: var(--text);
+    }}
+    .country-link {{
+      min-block-size: 26px;
+      min-inline-size: 26px;
+      padding: 2px 8px;
+      font-size: 12.5px;
+      border-radius: 6px;
+      color: var(--accent);
+      border: 1px solid var(--control-border);
+      background: var(--panel-2);
+    }}
     /* Native modal dialog rules per modern-web-guidance */
     dialog[open] {{
       background: var(--panel);
@@ -481,8 +711,51 @@ def main() -> int:
         <option value="168">Last 7 Days</option>
         <option value="720">Last 30 Days</option>
       </select>
-      <label for="searchInput" class="visually-hidden">Search threats</label>
-      <input type="search" id="searchInput" placeholder="Am I affected? Search vendor, CVE, country...">
+      <label for="entity-quick-select" class="visually-hidden">Canadian Companies and Suppliers</label>
+      <select id="entity-quick-select">
+        <option value="">Canadian Companies &amp; Suppliers</option>
+      </select>
+      <label for="searchInput" class="search-label">Search</label>
+      <input type="search" id="searchInput" placeholder="Company, supplier, CVE...">
+      <button type="button" id="btnAreaToggle" class="active" aria-expanded="true" aria-controls="areaStatsStrip">Area Stats</button>
+    </div>
+
+    <div id="quickChipsBar" class="quick-chips-bar" role="group" aria-label="Quick-pick companies and suppliers"></div>
+
+    <div id="areaStatsStrip" class="area-strip">
+      <div class="area-block">
+        <div class="area-top">
+          <span class="area-k">Scope &amp; Split</span>
+          <label for="areaSelect" class="visually-hidden">Select area or country</label>
+          <select id="areaSelect" style="min-block-size:30px;padding:3px 8px;font-size:12px;"></select>
+        </div>
+        <div class="area-split" id="areaSplitCounts"></div>
+        <div class="area-hint">Targeted: Ransomware, SEC 8-K, CCCS &bull; Advisories: KEV, ICS/OT, GitHub, Feodo</div>
+      </div>
+      <div class="area-block">
+        <div class="area-top">
+          <span class="area-k">30-Day Activity</span>
+          <span id="areaDeltaBadge" class="delta-badge">Steady</span>
+        </div>
+        <div class="spark-row" id="areaSparkWrap"></div>
+      </div>
+      <div class="area-block">
+        <span class="area-k">Category Split</span>
+        <div class="pill-row" id="areaCatPills"></div>
+      </div>
+      <div class="area-block">
+        <span class="area-k">Top Entities</span>
+        <div class="pill-row" id="areaTopEnts"></div>
+      </div>
+    </div>
+
+    <div id="pivotBanner" class="pivot-banner" hidden>
+      <div class="pivot-title" id="pivotText"></div>
+      <div class="btn-group">
+        <button type="button" id="btnPivotFit">Fit Map to Links</button>
+        <button type="button" id="btnPivotCopy" class="primary">Copy Linked Brief</button>
+        <button type="button" id="btnPivotClear">Clear</button>
+      </div>
     </div>
 
     <div id="liveAnnouncer" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
@@ -497,8 +770,8 @@ def main() -> int:
         </div>
         <div id="globeViz" role="img" aria-label="Interactive 3D globe and map with country and city labels plotting global cyber threats; use the map buttons or threat feed list to navigate without dragging"></div>
         <div class="basemap-hud" role="group" aria-label="Basemap and projection controls">
-          <button type="button" class="active" data-bm="dark" aria-pressed="true">Dark Tactical</button>
-          <button type="button" data-bm="sat" aria-pressed="false">Satellite Hybrid</button>
+          <button type="button" data-bm="dark" aria-pressed="false">Dark Tactical</button>
+          <button type="button" class="active" data-bm="sat" aria-pressed="true">Satellite Hybrid</button>
           <button type="button" data-bm="osm" aria-pressed="false">Street</button>
           <button type="button" id="btnProj" class="active" aria-pressed="true">3D Globe</button>
         </div>
@@ -556,6 +829,7 @@ def main() -> int:
       </form>
     </div>
     <h1 id="incidentTitle"></h1>
+    <div class="ent-chips" id="incEntities" role="group" aria-label="Linked entities"></div>
     <div class="inc-meta" id="incMeta"></div>
     <div class="inc-section">
       <div class="inc-label">What Happened</div>
@@ -564,6 +838,10 @@ def main() -> int:
     <div class="action-box">
       <div class="inc-label" style="color:#34d399;">Recommended Action</div>
       <div id="incAction"></div>
+    </div>
+    <div class="inc-linked" id="incLinkedWrap" hidden>
+      <div class="inc-label" id="incLinkedTitle">Linked Across Feeds (0)</div>
+      <ul class="linked-list scroller" id="incLinkedList" role="list"></ul>
     </div>
     <div class="inc-footer">
       <div class="btn-group" style="align-items:center;">
@@ -626,6 +904,7 @@ def main() -> int:
         pinInput.removeAttribute("aria-invalid");
         pinInput.value = "";
         pinDialog.close();
+        scheduleMapResize();
       }} else {{
         pinInput.setAttribute("aria-invalid", "true");
         pinErr.textContent = "Invalid PIN. Please try again.";
@@ -649,10 +928,25 @@ def main() -> int:
     let searchQuery = "";
     let selectedId = null;
     let currentThreat = null;
+    let activePivot = null;
     let map = null;
     let mapReady = false;
     let isGlobe = true;
     let hoverPopup = null;
+    function scheduleMapResize() {{
+      if (map) requestAnimationFrame(() => {{ if (map) map.resize(); }});
+    }}
+
+    const ROLE_META = {{
+      cves: {{ tag: "CVE", color: "#38BDF8" }},
+      suppliers: {{ tag: "Supplier", color: "#F59E0B" }},
+      companies: {{ tag: "Company", color: "#F87171" }},
+      actors: {{ tag: "Actor", color: "#C084FC" }},
+    }};
+    const PIVOT_INDEX = DATA.pivot_index || {{ cves: {{}}, suppliers: {{}}, companies: {{}}, actors: {{}} }};
+    const GEO_STATS = DATA.geo_stats || null;
+    let activeAreaKey = "region:canada";
+    const THREAT_BY_ID = new Map((DATA.threats || []).map(t => [t.id, t]));
 
     const REF_NOW_MS = Math.max(Date.now(), Date.parse(DATA.generated_at_utc || "") || 0);
     function parsePublishedMs(raw) {{
@@ -722,7 +1016,211 @@ def main() -> int:
     const incidentDialog = document.getElementById("incidentDialog");
     incidentDialog.addEventListener("close", () => {{
       incidentDialog.returnValue = "";
+      if (!activePivot) updateLinkArcs(null, [], "#38BDF8");
     }});
+
+    function getConnectedThreats(t) {{
+      if (!t || !t.entities) return [];
+      const connected = new Map();
+      for (const b of ["cves", "suppliers", "companies", "actors"]) {{
+        const list = (t.entities || {{}})[b] || [];
+        for (const slug of list) {{
+          const entry = (PIVOT_INDEX[b] || {{}})[slug];
+          if (!entry || !Array.isArray(entry.ids)) continue;
+          for (const oid of entry.ids) {{
+            if (oid === t.id) continue;
+            const other = THREAT_BY_ID.get(oid);
+            if (!other) continue;
+            if (!connected.has(oid)) {{
+              connected.set(oid, {{ threat: other, shared: [] }});
+            }}
+            connected.get(oid).shared.push(`${{ROLE_META[b].tag}}: ${{entry.label || slug}}`);
+          }}
+        }}
+      }}
+      return Array.from(connected.values());
+    }}
+
+    function buildArcCoords(lon1, lat1, lon2, lat2) {{
+      const dx = lon2 - lon1;
+      const dy = lat2 - lat1;
+      const dist = Math.hypot(dx, dy);
+      if (dist < 0.05) return null;
+      const lift = Math.min(18, dist * 0.16);
+      const pts = [];
+      for (let i = 0; i <= 16; i++) {{
+        const u = i / 16;
+        const arch = Math.sin(Math.PI * u) * lift;
+        const lng = lon1 + dx * u;
+        const lat = Math.max(-85, Math.min(85, lat1 + dy * u + arch));
+        pts.push([lng, lat]);
+      }}
+      return pts;
+    }}
+
+    function updateLinkArcs(anchorThreat, targetThreats, color) {{
+      if (!map || !mapReady || !map.getSource("threat-links")) return;
+      if (!anchorThreat || !targetThreats || !targetThreats.length) {{
+        map.getSource("threat-links").setData({{ type: "FeatureCollection", features: [] }});
+        return;
+      }}
+      const ax = Number(anchorThreat.lon);
+      const ay = Number(anchorThreat.lat);
+      const features = [];
+      for (const ot of targetThreats.slice(0, 25)) {{
+        const coords = buildArcCoords(ax, ay, Number(ot.lon), Number(ot.lat));
+        if (coords) {{
+          features.push({{
+            type: "Feature",
+            geometry: {{ type: "LineString", coordinates: coords }},
+            properties: {{ color: color || "#38BDF8" }},
+          }});
+        }}
+      }}
+      map.getSource("threat-links").setData({{ type: "FeatureCollection", features }});
+    }}
+
+    function getPivotThreats() {{
+      if (!activePivot) return [];
+      return (DATA.threats || []).filter(t => activePivot.ids.has(t.id));
+    }}
+
+    function fitMapToThreats(threatsList) {{
+      if (!map || !threatsList || !threatsList.length) return;
+      const dur = povAnimMs();
+      if (threatsList.length === 1) {{
+        map.flyTo({{ center: [Number(threatsList[0].lon), Number(threatsList[0].lat)], zoom: 3.6, duration: dur }});
+        return;
+      }}
+      const bounds = new maplibregl.LngLatBounds();
+      for (const item of threatsList) bounds.extend([Number(item.lon), Number(item.lat)]);
+      const sw = bounds.getSouthWest();
+      const ne = bounds.getNorthEast();
+      if (Math.abs(ne.lng - sw.lng) < 0.2 && Math.abs(ne.lat - sw.lat) < 0.2) {{
+        map.flyTo({{ center: [sw.lng, sw.lat], zoom: 3.6, duration: dur }});
+      }} else {{
+        map.fitBounds(bounds, {{ padding: 64, maxZoom: 5, duration: dur }});
+      }}
+    }}
+
+    function activatePivot(bucket, slug, customCfg = null) {{
+      let nextPivot = null;
+      if (customCfg && customCfg.ids && customCfg.ids.size) {{
+        nextPivot = {{
+          bucket,
+          slug,
+          label: customCfg.label || slug,
+          ids: customCfg.ids,
+          color: customCfg.color || "#F87171",
+        }};
+      }} else {{
+        const entry = (PIVOT_INDEX[bucket] || {{}})[slug];
+        if (!entry || !Array.isArray(entry.ids) || !entry.ids.length) return;
+        nextPivot = {{
+          bucket,
+          slug,
+          label: entry.label || slug,
+          ids: new Set(entry.ids),
+          color: (ROLE_META[bucket] || {{ color: "#38BDF8" }}).color,
+        }};
+      }}
+      activePivot = nextPivot;
+      if (incidentDialog.open) incidentDialog.close();
+      const qSel = document.getElementById("entity-quick-select");
+      if (qSel) {{
+        const optVal = `${{bucket}}:${{slug}}`;
+        qSel.value = Array.from(qSel.options).some(o => o.value === optVal) ? optVal : "";
+      }}
+      const linked = getPivotThreats();
+      const sources = Array.from(new Set(linked.map(x => x.source))).join(", ");
+      document.getElementById("pivotText").textContent =
+        `Pivot Active: ${{activePivot.label}} — ${{linked.length}} linked threat${{linked.length === 1 ? "" : "s"}} across ${{sources}}`;
+      document.getElementById("pivotBanner").hidden = false;
+      scheduleMapResize();
+      refreshView(false);
+      updateQuickChipStates();
+      fitMapToThreats(linked);
+      const el = document.getElementById("liveAnnouncer");
+      if (el) el.textContent = `Pivot active for ${{activePivot.label}}: showing ${{linked.length}} linked threats`;
+    }}
+
+    function clearPivot() {{
+      activePivot = null;
+      const qSel = document.getElementById("entity-quick-select");
+      if (qSel) qSel.value = "";
+      document.getElementById("pivotBanner").hidden = true;
+      scheduleMapResize();
+      updateLinkArcs(null, [], "#38BDF8");
+      refreshView(false);
+      updateQuickChipStates();
+      const cnt = getFiltered().length;
+      const el = document.getElementById("liveAnnouncer");
+      if (el) el.textContent = `Pivot cleared. Showing ${{cnt}} threats`;
+    }}
+
+    function isViewFiltered() {{
+      return Boolean(
+        activePivot ||
+        activeProfile !== "ALL" ||
+        activeCategory !== "ALL" ||
+        activeHours !== "ALL" ||
+        searchQuery.trim() !== "" ||
+        selectedId !== null ||
+        activeAreaKey !== "region:canada"
+      );
+    }}
+
+    function updateQuickChipStates() {{
+      const activeKey = activePivot ? `${{activePivot.bucket}}:${{activePivot.slug}}` : "";
+      document.querySelectorAll("#quickChipsBar [data-quick-key]").forEach(btn => {{
+        const isAct = Boolean(activeKey && btn.dataset.quickKey === activeKey);
+        btn.classList.toggle("quick-chip-active", isAct);
+        btn.setAttribute("aria-pressed", String(isAct));
+      }});
+      const resetBtn = document.getElementById("btnResetView");
+      if (resetBtn) {{
+        const filtered = isViewFiltered();
+        resetBtn.classList.toggle("is-filtered", filtered);
+        resetBtn.textContent = filtered ? "Clear Filters" : "Reset View";
+      }}
+    }}
+
+    function resetToInitialView() {{
+      activePivot = null;
+      activeProfile = "ALL";
+      activeCategory = "ALL";
+      activeHours = "ALL";
+      searchQuery = "";
+      selectedId = null;
+      currentThreat = null;
+      if (incidentDialog.open) incidentDialog.close();
+      document.getElementById("pivotBanner").hidden = true;
+      const catEl = document.getElementById("catFilter");
+      if (catEl) catEl.value = "ALL";
+      const dateEl = document.getElementById("dateFilter");
+      if (dateEl) dateEl.value = "ALL";
+      const searchEl = document.getElementById("searchInput");
+      if (searchEl) searchEl.value = "";
+      populateEntityQuickSelect("");
+      const qSel = document.getElementById("entity-quick-select");
+      if (qSel) qSel.value = "";
+      if (GEO_STATS && GEO_STATS.regions && GEO_STATS.regions.canada) {{
+        activeAreaKey = "region:canada";
+        const areaSel = document.getElementById("areaSelect");
+        if (areaSel) areaSel.value = activeAreaKey;
+        renderAreaStats(activeAreaKey, false);
+      }}
+      updateLinkArcs(null, [], "#38BDF8");
+      renderProfiles();
+      refreshView(false);
+      if (map) {{
+        map.flyTo({{ center: [-95, 52], zoom: 2.3, duration: povAnimMs() }});
+      }}
+      scheduleMapResize();
+      const cnt = getFiltered().length;
+      const el = document.getElementById("liveAnnouncer");
+      if (el) el.textContent = `Filters cleared. Returned to initial view showing ${{cnt}} threats`;
+    }}
 
     function selectThreat(t) {{
       selectedId = t.id;
@@ -741,15 +1239,64 @@ def main() -> int:
         ${{matches}}
       `;
       document.getElementById("incidentTitle").textContent = t.title || "";
+
+      const entBox = document.getElementById("incEntities");
+      entBox.innerHTML = "";
+      const ents = t.entities || {{}};
+      for (const b of ["cves", "suppliers", "companies", "actors"]) {{
+        for (const slug of (ents[b] || [])) {{
+          const entry = (PIVOT_INDEX[b] || {{}})[slug];
+          const lbl = entry ? entry.label : slug;
+          const cnt = entry && entry.ids ? entry.ids.length : 1;
+          const chip = document.createElement("button");
+          chip.type = "button";
+          chip.className = `ent-chip ent-${{b}}`;
+          chip.textContent = `${{ROLE_META[b].tag}}: ${{lbl}}${{cnt > 1 ? ` (${{cnt}})` : ""}}`;
+          chip.addEventListener("click", () => activatePivot(b, slug));
+          entBox.appendChild(chip);
+        }}
+      }}
+      entBox.hidden = entBox.children.length === 0;
+
+      const regionBtn = t.country_code
+        ? `<button type="button" class="country-link" data-cc="${{escapeHtml(t.country_code)}}">${{escapeHtml(t.country_name)}}</button>`
+        : escapeHtml(t.country_name);
       document.getElementById("incMeta").innerHTML =
         `<b>Affected:</b> ${{escapeHtml(t.affected_label || t.vendor)}} &bull; ` +
-        `<b>Region:</b> ${{escapeHtml(t.country_name)}} &bull; ` +
+        `<b>Region:</b> ${{regionBtn}} &bull; ` +
         `<b>Date:</b> ${{escapeHtml(t.published_at || "Recent")}}`;
+      const cLink = document.querySelector("#incMeta .country-link");
+      if (cLink) {{
+        cLink.addEventListener("click", () => setAreaToCountry(cLink.dataset.cc));
+      }}
       document.getElementById("incSummary").textContent = t.summary || "No additional summary provided.";
       document.getElementById("incAction").textContent = t.action || "";
       document.getElementById("incLink").href = t.url || "#";
 
-      const list = getFiltered();
+      const connected = getConnectedThreats(t);
+      const linkedWrap = document.getElementById("incLinkedWrap");
+      const linkedList = document.getElementById("incLinkedList");
+      document.getElementById("incLinkedTitle").textContent = `Linked Across Feeds (${{connected.length}})`;
+      linkedList.innerHTML = "";
+      if (connected.length) {{
+        for (const rel of connected) {{
+          const li = document.createElement("li");
+          const rowBtn = document.createElement("button");
+          rowBtn.type = "button";
+          rowBtn.className = "linked-row";
+          rowBtn.innerHTML =
+            `<span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;"><span class="badge ${{escapeHtml(rel.threat.status)}}">${{escapeHtml(rel.threat.source)}}</span><span style="color:var(--accent);font-weight:700;">${{escapeHtml(rel.shared[0])}}</span></span>` +
+            `<span style="font-weight:600;color:#e2e8f0;">${{escapeHtml(rel.threat.title)}}</span>`;
+          rowBtn.addEventListener("click", () => selectThreat(rel.threat));
+          li.appendChild(rowBtn);
+          linkedList.appendChild(li);
+        }}
+        linkedWrap.hidden = false;
+      }} else {{
+        linkedWrap.hidden = true;
+      }}
+
+      const list = activePivot ? getPivotThreats() : getFiltered();
       const idx = list.findIndex(x => x.id === t.id);
       const posEl = document.getElementById("incPos");
       const prevBtn = document.getElementById("btnPrevInc");
@@ -772,6 +1319,9 @@ def main() -> int:
           duration: reducedMotion ? 0 : 700,
         }});
       }}
+      if (!activePivot) {{
+        updateLinkArcs(t, connected.map(c => c.threat), "#38BDF8");
+      }}
       document.querySelectorAll(".card").forEach(c => c.classList.toggle("selected", c.dataset.id === t.id));
       if (!incidentDialog.open) {{
         incidentDialog.showModal();
@@ -779,7 +1329,7 @@ def main() -> int:
     }}
 
     function stepIncident(delta) {{
-      const list = getFiltered();
+      const list = activePivot ? getPivotThreats() : getFiltered();
       if (!list.length || !currentThreat) return;
       const idx = list.findIndex(x => x.id === currentThreat.id);
       const nextIdx = idx < 0 ? 0 : (idx + delta + list.length) % list.length;
@@ -845,6 +1395,7 @@ def main() -> int:
             country_name: t.country_name,
             severity: t.severity,
             is_match: (t.matched_profiles || []).length > 0 ? 1 : 0,
+            dimmed: activePivot && !activePivot.ids.has(t.id) ? 1 : 0,
             color: pinColor(t),
           }},
         }})),
@@ -852,13 +1403,29 @@ def main() -> int:
     }}
 
     function refreshView(shouldAnnounce = false) {{
-      const list = getFiltered();
-      renderStats(list);
-      renderFeed(list);
-      if (map && mapReady && map.getSource("threats")) {{
-        map.getSource("threats").setData(buildGeoJson(list));
+      const filtered = getFiltered();
+      const pivotList = activePivot ? getPivotThreats() : null;
+      const feedItems = pivotList || filtered;
+      renderStats(feedItems);
+      renderFeed(feedItems);
+
+      let mapPoints = filtered;
+      if (pivotList) {{
+        const seenIds = new Set(filtered.map(x => x.id));
+        mapPoints = [...filtered, ...pivotList.filter(x => !seenIds.has(x.id))];
       }}
-      if (shouldAnnounce) announceCount(list.length);
+      if (map && mapReady && map.getSource("threats")) {{
+        map.getSource("threats").setData(buildGeoJson(mapPoints));
+      }}
+      if (activePivot && pivotList && pivotList.length > 1) {{
+        updateLinkArcs(pivotList[0], pivotList.slice(1), activePivot.color);
+      }} else if (incidentDialog.open && currentThreat) {{
+        updateLinkArcs(currentThreat, getConnectedThreats(currentThreat).map(c => c.threat), "#38BDF8");
+      }} else {{
+        updateLinkArcs(null, [], "#38BDF8");
+      }}
+      updateQuickChipStates();
+      if (shouldAnnounce) announceCount(feedItems.length);
     }}
 
     function initGlobe() {{
@@ -912,10 +1479,10 @@ def main() -> int:
             }},
           }},
           layers: [
-            {{ id: "dark-base", type: "raster", source: "dark-base", layout: {{ visibility: "visible" }} }},
-            {{ id: "dark-ref", type: "raster", source: "dark-ref", layout: {{ visibility: "visible" }} }},
-            {{ id: "sat-base", type: "raster", source: "sat-base", layout: {{ visibility: "none" }} }},
-            {{ id: "sat-ref", type: "raster", source: "sat-ref", layout: {{ visibility: "none" }} }},
+            {{ id: "dark-base", type: "raster", source: "dark-base", layout: {{ visibility: "none" }} }},
+            {{ id: "dark-ref", type: "raster", source: "dark-ref", layout: {{ visibility: "none" }} }},
+            {{ id: "sat-base", type: "raster", source: "sat-base", layout: {{ visibility: "visible" }} }},
+            {{ id: "sat-ref", type: "raster", source: "sat-ref", layout: {{ visibility: "visible" }} }},
             {{ id: "osm-base", type: "raster", source: "osm-base", layout: {{ visibility: "none" }} }},
           ],
         }},
@@ -928,6 +1495,21 @@ def main() -> int:
         if (typeof map.setProjection === "function") {{
           map.setProjection({{ type: "globe" }});
         }}
+        map.addSource("threat-links", {{
+          type: "geojson",
+          data: {{ type: "FeatureCollection", features: [] }},
+        }});
+        map.addLayer({{
+          id: "threat-link-arcs",
+          type: "line",
+          source: "threat-links",
+          paint: {{
+            "line-color": ["get", "color"],
+            "line-width": 2.2,
+            "line-opacity": 0.85,
+            "line-dasharray": [2, 1.5],
+          }},
+        }});
         map.addSource("threats", {{
           type: "geojson",
           data: buildGeoJson(getFiltered()),
@@ -939,7 +1521,7 @@ def main() -> int:
           paint: {{
             "circle-radius": ["case", ["==", ["get", "is_match"], 1], 14, 10],
             "circle-color": ["get", "color"],
-            "circle-opacity": 0.28,
+            "circle-opacity": ["case", ["==", ["get", "dimmed"], 1], 0.04, 0.28],
             "circle-blur": 0.4,
           }},
         }});
@@ -950,8 +1532,10 @@ def main() -> int:
           paint: {{
             "circle-radius": ["case", ["==", ["get", "severity"], "CRITICAL"], 7.5, 6],
             "circle-color": ["get", "color"],
+            "circle-opacity": ["case", ["==", ["get", "dimmed"], 1], 0.16, 0.96],
             "circle-stroke-width": 1.6,
             "circle-stroke-color": "#ffffff",
+            "circle-stroke-opacity": ["case", ["==", ["get", "dimmed"], 1], 0.18, 1.0],
           }},
         }});
 
@@ -995,6 +1579,7 @@ def main() -> int:
     }});
     document.getElementById("searchInput").addEventListener("input", e => {{
       searchQuery = e.target.value;
+      populateEntityQuickSelect(searchQuery);
       refreshView(true);
     }});
     function povAnimMs() {{
@@ -1036,6 +1621,18 @@ def main() -> int:
         apac: {{ center: [115, 25], zoom: 2.6 }},
       }};
       map.flyTo({{ ...povs[b.dataset.pov], duration: povAnimMs() }});
+      const areaMap = {{
+        ca: "region:canada",
+        global: "region:global",
+        na: "region:north_america",
+        eu: "region:europe",
+        apac: "region:asia_pacific",
+      }};
+      if (GEO_STATS && areaMap[b.dataset.pov]) {{
+        activeAreaKey = areaMap[b.dataset.pov];
+        document.getElementById("areaSelect").value = activeAreaKey;
+        renderAreaStats(activeAreaKey, true);
+      }}
     }}));
     document.getElementById("btnZoomIn").addEventListener("click", () => {{
       if (map) map.zoomIn({{ duration: povAnimMs() / 2 }});
@@ -1049,6 +1646,314 @@ def main() -> int:
     document.getElementById("btnPanRight").addEventListener("click", () => {{
       if (map) map.panBy([160, 0], {{ duration: povAnimMs() / 2 }});
     }});
+    document.getElementById("btnPivotFit").addEventListener("click", () => {{
+      fitMapToThreats(getPivotThreats());
+    }});
+    document.getElementById("btnPivotCopy").addEventListener("click", async e => {{
+      if (!activePivot) return;
+      const linked = getPivotThreats();
+      const lines = [
+        `GLOBAL CYBER WATCHTOWER — PIVOT BRIEF (${{activePivot.label.toUpperCase()}})`,
+        `Linked Threats: ${{linked.length}} | Generated: ${{(DATA.generated_at_utc || "").slice(0, 16).replace("T", " ")}} UTC`,
+        `====================================================================`,
+        "",
+      ];
+      linked.forEach((t, i) => {{ lines.push(formatBriefCard(i + 1, t), ""); }});
+      await navigator.clipboard.writeText(lines.join("\\n"));
+      e.target.textContent = "Copied!";
+      setTimeout(() => {{ e.target.textContent = "Copy Linked Brief"; }}, 1500);
+    }});
+    document.getElementById("btnPivotClear").addEventListener("click", clearPivot);
+
+    function setAreaToCountry(cc) {{
+      if (!GEO_STATS || !cc) return;
+      const code = String(cc).trim().toUpperCase();
+      const targetKey = GEO_STATS.countries && GEO_STATS.countries[code] ? `country:${{code}}` : null;
+      if (!targetKey) return;
+      activeAreaKey = targetKey;
+      const strip = document.getElementById("areaStatsStrip");
+      const tog = document.getElementById("btnAreaToggle");
+      strip.hidden = false;
+      tog.classList.add("active");
+      tog.setAttribute("aria-expanded", "true");
+      document.getElementById("areaSelect").value = activeAreaKey;
+      if (incidentDialog.open) incidentDialog.close();
+      renderAreaStats(activeAreaKey, true);
+      scheduleMapResize();
+    }}
+
+    function populateAreaSelect() {{
+      const sel = document.getElementById("areaSelect");
+      const strip = document.getElementById("areaStatsStrip");
+      const tog = document.getElementById("btnAreaToggle");
+      if (!GEO_STATS || !GEO_STATS.regions) {{
+        strip.hidden = true;
+        tog.hidden = true;
+        return;
+      }}
+      const regOrder = ["canada", "global", "north_america", "europe", "asia_pacific"];
+      const regOpts = regOrder
+        .filter(r => GEO_STATS.regions[r])
+        .map(r => `<option value="region:${{r}}">${{escapeHtml(GEO_STATS.regions[r].label)}}</option>`)
+        .join("");
+      const countries = Object.entries(GEO_STATS.countries || {{}})
+        .sort((a, b) => (b[1].targeted + b[1].advisories) - (a[1].targeted + a[1].advisories));
+      const cOpts = countries
+        .map(([cc, info]) => `<option value="country:${{escapeHtml(cc)}}">${{escapeHtml(info.label)}} (${{info.targeted + info.advisories}})</option>`)
+        .join("");
+      sel.innerHTML = `<optgroup label="Regions">${{regOpts}}</optgroup><optgroup label="Countries">${{cOpts}}</optgroup>`;
+      sel.value = activeAreaKey;
+      if (window.innerHeight < 820 || window.innerWidth <= 1440) {{
+        strip.hidden = true;
+        tog.classList.remove("active");
+        tog.setAttribute("aria-expanded", "false");
+      }}
+    }}
+
+    function renderAreaStats(areaKey, shouldAnnounce = false) {{
+      if (!GEO_STATS) return;
+      const [kind, id] = String(areaKey || "region:canada").split(":");
+      const st = kind === "country" ? (GEO_STATS.countries || {{}})[id] : (GEO_STATS.regions || {{}})[id];
+      if (!st) return;
+
+      document.getElementById("areaSplitCounts").innerHTML =
+        `<span><b style="color:#fbbf24">${{st.targeted}}</b> Targeted</span>` +
+        `<span><b style="color:#38bdf8">${{st.advisories}}</b> Advisories</span>`;
+
+      const deltaBadge = document.getElementById("areaDeltaBadge");
+      const d = st.delta_7d_pct;
+      if (d === null || d === undefined || d === 0) {{
+        deltaBadge.className = "delta-badge";
+        deltaBadge.textContent = "→ Steady";
+      }} else if (d > 0) {{
+        deltaBadge.className = "delta-badge up";
+        deltaBadge.textContent = `▲ +${{d}}% 7d`;
+      }} else {{
+        deltaBadge.className = "delta-badge down";
+        deltaBadge.textContent = `▼ ${{d}}% 7d`;
+      }}
+
+      const trend = Array.isArray(st.trend_30d) ? st.trend_30d : [];
+      const maxVal = Math.max(1, ...trend);
+      const total30 = trend.reduce((a, b) => a + b, 0);
+      let peakIdx = 0;
+      trend.forEach((v, i) => {{ if (v > trend[peakIdx]) peakIdx = i; }});
+      const peakDate = (GEO_STATS.dates && GEO_STATS.dates[peakIdx]) ? GEO_STATS.dates[peakIdx] : "recent day";
+      const coords = trend.map((v, i) => {{
+        const x = (2 + (i / Math.max(1, trend.length - 1)) * 176).toFixed(1);
+        const y = (38 - (v / maxVal) * 32).toFixed(1);
+        return `${{x}},${{y}}`;
+      }});
+      const polyPts = coords.join(" ");
+      const fillPts = `2,39 ${{polyPts}} 178,39`;
+      const deltaTxt = d === null || d === undefined ? "no prior baseline" : `${{d > 0 ? "+" : ""}}${{d}}% over 7 days`;
+      document.getElementById("areaSparkWrap").innerHTML = `
+        <svg role="img" aria-labelledby="sparkTitle sparkDesc" viewBox="0 0 180 42" width="180" height="42" style="width:100%;max-width:210px;height:42px;display:block;">
+          <title id="sparkTitle">${{escapeHtml(st.label)}} 30-day threat trend</title>
+          <desc id="sparkDesc">Total ${{total30}} threats over 30 days, peak ${{trend[peakIdx] || 0}} on ${{escapeHtml(peakDate)}}, trend ${{deltaTxt}}.</desc>
+          <polygon points="${{fillPts}}" fill="rgba(56, 189, 248, 0.16)"></polygon>
+          <polyline points="${{polyPts}}" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></polyline>
+        </svg>
+      `;
+
+      const catBox = document.getElementById("areaCatPills");
+      catBox.innerHTML = "";
+      const cats = Object.entries(st.by_category || {{}}).sort((a, b) => b[1] - a[1]);
+      for (const [cat, cnt] of cats) {{
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "cat-pill";
+        btn.textContent = `${{cat}}: ${{cnt}}`;
+        btn.addEventListener("click", () => {{
+          document.getElementById("catFilter").value = cat;
+          activeCategory = cat;
+          refreshView(true);
+        }});
+        catBox.appendChild(btn);
+      }}
+
+      const entBox = document.getElementById("areaTopEnts");
+      entBox.innerHTML = "";
+      const topEnts = (st.top_entities || []).slice(0, 3);
+      if (!topEnts.length) {{
+        entBox.innerHTML = `<span class="area-hint">No linked entities in window</span>`;
+      }} else {{
+        for (const e of topEnts) {{
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = `ent-chip ent-${{escapeHtml(e.type)}}`;
+          btn.style.minBlockSize = "28px";
+          btn.style.padding = "2px 8px";
+          btn.style.fontSize = "11.5px";
+          btn.textContent = `${{e.label}} (${{e.count}})`;
+          btn.addEventListener("click", () => activatePivot(e.type, e.slug));
+          entBox.appendChild(btn);
+        }}
+      }}
+
+      updateQuickChipStates();
+      if (shouldAnnounce && !document.querySelector("dialog[open]")) {{
+        const el = document.getElementById("liveAnnouncer");
+        if (el) el.textContent = `Area stats updated for ${{st.label}}: ${{st.targeted}} targeted, ${{st.advisories}} advisories`;
+      }}
+    }}
+
+    document.getElementById("btnAreaToggle").addEventListener("click", e => {{
+      const strip = document.getElementById("areaStatsStrip");
+      const hide = !strip.hidden;
+      strip.hidden = hide;
+      e.target.classList.toggle("active", !hide);
+      e.target.setAttribute("aria-expanded", String(!hide));
+      scheduleMapResize();
+    }});
+    document.getElementById("areaSelect").addEventListener("change", e => {{
+      activeAreaKey = e.target.value;
+      renderAreaStats(activeAreaKey, true);
+    }});
+
+    function isCanadianThreat(t) {{
+      if (!t) return false;
+      if (String(t.country_code || "").toUpperCase() === "CA" || t.category === "CCCS") return true;
+      return (t.matched_profiles || []).some(p => String(p).startsWith("ca_"));
+    }}
+
+    const QUICK_DATA = (() => {{
+      const caCompanies = [];
+      const caCompanyIds = new Set();
+      for (const [slug, entry] of Object.entries(PIVOT_INDEX.companies || {{}})) {{
+        const ids = Array.isArray(entry.ids) ? entry.ids : [];
+        if (ids.some(id => isCanadianThreat(THREAT_BY_ID.get(id)))) {{
+          caCompanies.push({{ slug, label: entry.label || slug, count: ids.length }});
+          ids.forEach(id => caCompanyIds.add(id));
+        }}
+      }}
+      caCompanies.sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+
+      const suppliers = [];
+      for (const [slug, entry] of Object.entries(PIVOT_INDEX.suppliers || {{}})) {{
+        const ids = Array.isArray(entry.ids) ? entry.ids : [];
+        if (!ids.length) continue;
+        const hasCA = ids.some(id => isCanadianThreat(THREAT_BY_ID.get(id)));
+        suppliers.push({{ slug, label: entry.label || slug, count: ids.length, hasCA }});
+      }}
+      suppliers.sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+      return {{ caCompanies, caCompanyIds, suppliers }};
+    }})();
+
+    function populateEntityQuickSelect(filterText = "") {{
+      const sel = document.getElementById("entity-quick-select");
+      if (!sel) return;
+      const q = String(filterText || "").trim().toLowerCase();
+      const matchFn = item => !q || item.label.toLowerCase().includes(q) || item.slug.includes(q);
+      const caList = QUICK_DATA.caCompanies.filter(matchFn);
+      const supList = QUICK_DATA.suppliers.filter(matchFn);
+
+      const caOpts = caList.length
+        ? caList.map(c => `<option value="companies:${{escapeHtml(c.slug)}}">${{escapeHtml(c.label)}} (${{c.count}})</option>`).join("")
+        : `<option value="" disabled>None in current snapshot</option>`;
+      const supOpts = supList.length
+        ? supList.map(s => `<option value="suppliers:${{escapeHtml(s.slug)}}">${{escapeHtml(s.label)}}${{s.hasCA ? " · CA" : ""}} (${{s.count}})</option>`).join("")
+        : `<option value="" disabled>No matching suppliers</option>`;
+
+      sel.innerHTML =
+        `<option value="">Canadian Companies &amp; Suppliers</option>` +
+        `<optgroup label="Canadian Companies Affected (${{caList.length}})">${{caOpts}}</optgroup>` +
+        `<optgroup label="Suppliers &amp; Vendors (${{supList.length}})">${{supOpts}}</optgroup>`;
+
+      if (activePivot && (activePivot.bucket === "companies" || activePivot.bucket === "suppliers")) {{
+        const want = `${{activePivot.bucket}}:${{activePivot.slug}}`;
+        if (Array.from(sel.options).some(o => o.value === want)) sel.value = want;
+      }}
+    }}
+
+    function renderQuickChips() {{
+      const bar = document.getElementById("quickChipsBar");
+      if (!bar) return;
+      const topSups = QUICK_DATA.suppliers.slice(0, 5);
+      if (!QUICK_DATA.caCompanies.length && !topSups.length) {{
+        bar.hidden = true;
+        return;
+      }}
+      bar.hidden = false;
+      bar.innerHTML = `<span class="quick-chips-label">Quick Pick:</span>`;
+      if (QUICK_DATA.caCompanies.length > 0) {{
+        const caBtn = document.createElement("button");
+        caBtn.type = "button";
+        caBtn.className = "ent-chip ent-companies";
+        caBtn.dataset.quickKey = "companies:_ca_all";
+        caBtn.setAttribute("aria-pressed", "false");
+        caBtn.style.minBlockSize = "28px";
+        caBtn.style.padding = "2px 10px";
+        caBtn.textContent = `CA Companies (${{QUICK_DATA.caCompanies.length}})`;
+        caBtn.addEventListener("click", () => {{
+          if (activePivot && activePivot.bucket === "companies" && activePivot.slug === "_ca_all") {{
+            clearPivot();
+          }} else {{
+            activatePivot("companies", "_ca_all", {{
+              label: "Canadian Companies Affected",
+              ids: QUICK_DATA.caCompanyIds,
+              color: "#F87171",
+            }});
+          }}
+        }});
+        bar.appendChild(caBtn);
+      }}
+      for (const s of topSups) {{
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "ent-chip ent-suppliers";
+        btn.dataset.quickKey = `suppliers:${{s.slug}}`;
+        btn.setAttribute("aria-pressed", "false");
+        btn.style.minBlockSize = "28px";
+        btn.style.padding = "2px 10px";
+        btn.textContent = `${{s.label}} (${{s.count}})`;
+        btn.addEventListener("click", () => {{
+          if (activePivot && activePivot.bucket === "suppliers" && activePivot.slug === s.slug) {{
+            clearPivot();
+          }} else {{
+            activatePivot("suppliers", s.slug);
+          }}
+        }});
+        bar.appendChild(btn);
+      }}
+      const resetBtn = document.createElement("button");
+      resetBtn.type = "button";
+      resetBtn.id = "btnResetView";
+      resetBtn.className = "quick-reset-btn";
+      resetBtn.textContent = "Reset View";
+      resetBtn.addEventListener("click", resetToInitialView);
+      bar.appendChild(resetBtn);
+      updateQuickChipStates();
+    }}
+
+    document.getElementById("entity-quick-select").addEventListener("change", e => {{
+      const val = e.target.value;
+      if (!val) {{
+        clearPivot();
+        return;
+      }}
+      const idx = val.indexOf(":");
+      if (idx > 0) {{
+        activatePivot(val.slice(0, idx), val.slice(idx + 1));
+      }}
+    }});
+
+    document.addEventListener("keydown", e => {{
+      if (document.querySelector("dialog[open]")) return;
+      const tag = (document.activeElement && document.activeElement.tagName) || "";
+      if (e.key === "/" && tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "SELECT") {{
+        e.preventDefault();
+        const si = document.getElementById("searchInput");
+        if (si) si.focus();
+      }} else if (e.key === "Escape" && activePivot) {{
+        clearPivot();
+      }}
+    }});
+
+    populateEntityQuickSelect();
+    renderQuickChips();
+    populateAreaSelect();
+    renderAreaStats(activeAreaKey, false);
 
     const briefDialog = document.getElementById("briefDialog");
     function formatBriefCard(idx, t) {{

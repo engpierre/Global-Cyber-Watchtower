@@ -10,7 +10,7 @@ against `profiles.json`.
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import html
 import json
 from pathlib import Path
@@ -568,6 +568,207 @@ def fetch_github_advisories(limit: int = 30) -> list[dict[str, Any]]:
     return items
 
 
+CVE_RE = re.compile(r"\bCVE-\d{4}-\d{4,19}\b", re.IGNORECASE)
+_LEGAL_SUFFIX_RE = re.compile(r"(?:,?\s+\b(?:inc|corp|corporation|ltd|llc|plc|gmbh|co)\.?\s*)+$", re.IGNORECASE)
+
+SUPPLIER_ALIASES: dict[str, tuple[str, str]] = {
+    "microsoft": ("microsoft", "Microsoft"),
+    "microsoft corporation": ("microsoft", "Microsoft"),
+    "windows": ("microsoft", "Microsoft"),
+    "azure": ("microsoft", "Microsoft"),
+    "exchange": ("microsoft", "Microsoft"),
+    "pan-os": ("palo-alto-networks", "Palo Alto Networks"),
+    "palo alto": ("palo-alto-networks", "Palo Alto Networks"),
+    "palo alto networks": ("palo-alto-networks", "Palo Alto Networks"),
+    "fortios": ("fortinet", "Fortinet"),
+    "fortigate": ("fortinet", "Fortinet"),
+    "fortianalyzer": ("fortinet", "Fortinet"),
+    "fortimanager": ("fortinet", "Fortinet"),
+    "fortinet": ("fortinet", "Fortinet"),
+    "cisco": ("cisco", "Cisco"),
+    "cisco systems": ("cisco", "Cisco"),
+    "citrix": ("citrix", "Citrix"),
+    "citrix systems": ("citrix", "Citrix"),
+    "vmware": ("vmware", "VMware"),
+    "esxi": ("vmware", "VMware"),
+    "ivanti": ("ivanti", "Ivanti"),
+    "apache": ("apache", "Apache"),
+    "apache software foundation": ("apache", "Apache"),
+    "apple": ("apple", "Apple"),
+    "google": ("google", "Google"),
+    "android": ("google", "Google"),
+    "oracle": ("oracle", "Oracle"),
+    "adobe": ("adobe", "Adobe"),
+    "juniper": ("juniper-networks", "Juniper Networks"),
+    "juniper networks": ("juniper-networks", "Juniper Networks"),
+    "siemens": ("siemens", "Siemens"),
+    "schneider": ("schneider-electric", "Schneider Electric"),
+    "schneider electric": ("schneider-electric", "Schneider Electric"),
+    "rockwell": ("rockwell-automation", "Rockwell Automation"),
+    "rockwell automation": ("rockwell-automation", "Rockwell Automation"),
+    "hitachi": ("hitachi", "Hitachi"),
+    "dell": ("dell", "Dell"),
+    "red hat": ("red-hat", "Red Hat"),
+    "qualcomm": ("qualcomm", "Qualcomm"),
+    "teamviewer": ("teamviewer", "TeamViewer"),
+    "veeam": ("veeam", "Veeam"),
+    "synology": ("synology", "Synology"),
+    "qnap": ("qnap", "QNAP"),
+    "sonicwall": ("sonicwall", "SonicWall"),
+    "atlassian": ("atlassian", "Atlassian"),
+    "nvidia": ("nvidia", "NVIDIA"),
+    "mozilla": ("mozilla", "Mozilla"),
+    "linux": ("linux", "Linux"),
+    "crowdstrike": ("crowdstrike", "CrowdStrike"),
+    "okta": ("okta", "Okta"),
+    "servicenow": ("servicenow", "ServiceNow"),
+    "cloudflare": ("cloudflare", "Cloudflare"),
+    "github": ("github", "GitHub"),
+    "gitlab": ("gitlab", "GitLab"),
+    "broadcom": ("broadcom", "Broadcom"),
+    "check point": ("check-point", "Check Point"),
+}
+
+_SKIP_SUPPLIER_SLUGS = {"unknown", "open-source", "canadian-cyber-centre", "ics-vendor"}
+_ADVISORY_ECOSYSTEMS = {"npm", "pip", "maven", "go", "nuget", "rubygems", "composer", "rust", "pub", "swift"}
+
+
+def _strip_org_noise(raw: str) -> str:
+    txt = re.sub(r"^www\.", "", (raw or "").strip(), flags=re.IGNORECASE)
+    txt = re.sub(r"\s*\([^)]{1,12}\)\s*$", "", txt).strip()
+    txt = _LEGAL_SUFFIX_RE.sub("", txt).strip(" ,.-")
+    return re.sub(r"\s+", " ", txt)
+
+
+def _canonical_slug(raw: str) -> str:
+    cleaned = _strip_org_noise(raw).lower()
+    return re.sub(r"[^a-z0-9]+", "-", cleaned).strip("-")
+
+
+def _canonical_supplier(raw: str) -> tuple[str, str] | None:
+    cleaned = _strip_org_noise(raw)
+    if not cleaned:
+        return None
+    low = cleaned.lower()
+    if low in SUPPLIER_ALIASES:
+        return SUPPLIER_ALIASES[low]
+    slug = re.sub(r"[^a-z0-9]+", "-", low).strip("-")
+    if not slug or slug in _SKIP_SUPPLIER_SLUGS:
+        return None
+    if slug in SUPPLIER_ALIASES:
+        return SUPPLIER_ALIASES[slug]
+    return slug, cleaned
+
+
+def _match_supplier_aliases_in_text(text: str) -> list[tuple[str, str]]:
+    if not text:
+        return []
+    found: list[tuple[str, str]] = []
+    seen_slugs: set[str] = set()
+    for alias, (slug, label) in SUPPLIER_ALIASES.items():
+        if len(alias) <= 3:
+            continue
+        if re.search(rf"\b{re.escape(alias)}\b", text, flags=re.IGNORECASE):
+            if slug not in seen_slugs:
+                seen_slugs.add(slug)
+                found.append((slug, label))
+    return found
+
+
+def _attach_entities_and_build_pivot(items: list[dict[str, Any]]) -> dict[str, dict[str, dict[str, Any]]]:
+    pivot_index: dict[str, dict[str, dict[str, Any]]] = {
+        "cves": {},
+        "suppliers": {},
+        "companies": {},
+        "actors": {},
+    }
+
+    def _add(bucket: str, key: str, label: str, item_id: str, target_list: list[str]) -> None:
+        if not key or not item_id:
+            return
+        if key not in target_list:
+            target_list.append(key)
+        entry = pivot_index[bucket].get(key)
+        if entry is None:
+            pivot_index[bucket][key] = {"label": label or key, "ids": [item_id]}
+        elif item_id not in entry["ids"]:
+            entry["ids"].append(item_id)
+
+    for it in items:
+        item_id = str(it.get("id") or "")
+        cat = str(it.get("category") or "")
+        title = str(it.get("title") or "")
+        summary = str(it.get("summary") or "")
+        vendor = str(it.get("vendor") or "")
+        product = str(it.get("product") or "")
+
+        entities: dict[str, list[str]] = {
+            "cves": [],
+            "suppliers": [],
+            "companies": [],
+            "actors": [],
+        }
+
+        # 1. CVEs across structured field + regex scan on CCCS / SEC_8K (and other summaries)
+        cve_blob = f"{it.get('cve', '')} {title} {summary}"
+        for m in CVE_RE.findall(cve_blob):
+            cve_up = m.upper()
+            _add("cves", cve_up, cve_up, item_id, entities["cves"])
+
+        # 2. Suppliers (strictly separate from companies and Feodo C2)
+        if cat == "KEV":
+            sup = _canonical_supplier(vendor)
+            if sup:
+                _add("suppliers", sup[0], sup[1], item_id, entities["suppliers"])
+        elif cat == "ICS":
+            matched = _match_supplier_aliases_in_text(f"{vendor} {product}")
+            if matched:
+                for slug, lbl in matched:
+                    _add("suppliers", slug, lbl, item_id, entities["suppliers"])
+            else:
+                sup = _canonical_supplier(vendor)
+                if sup:
+                    _add("suppliers", sup[0], sup[1], item_id, entities["suppliers"])
+        elif cat == "ADVISORY":
+            if product and not product.upper().startswith("GHSA-") and " " not in product and len(product) <= 40:
+                sup = _canonical_supplier(product)
+                if sup:
+                    _add("suppliers", sup[0], sup[1], item_id, entities["suppliers"])
+            if vendor.strip().lower() in _ADVISORY_ECOSYSTEMS:
+                sup = _canonical_supplier(vendor)
+                if sup:
+                    _add("suppliers", sup[0], sup[1], item_id, entities["suppliers"])
+            for slug, lbl in _match_supplier_aliases_in_text(f"{title} {summary}"):
+                _add("suppliers", slug, lbl, item_id, entities["suppliers"])
+        elif cat == "CCCS":
+            for slug, lbl in _match_supplier_aliases_in_text(title):
+                _add("suppliers", slug, lbl, item_id, entities["suppliers"])
+
+        # 3. Companies (victims & SEC 8-K filers only)
+        if cat == "RANSOMWARE":
+            cslug = _canonical_slug(vendor)
+            if cslug and cslug != "unknown-victim":
+                _add("companies", cslug, _strip_org_noise(vendor) or vendor, item_id, entities["companies"])
+        elif cat == "SEC_8K":
+            cslug = _canonical_slug(vendor)
+            if cslug and cslug != "public-company":
+                _add("companies", cslug, _strip_org_noise(vendor) or vendor, item_id, entities["companies"])
+
+        # 4. Actors (Ransomware group or Abuse.ch Feodo malware family)
+        if cat == "RANSOMWARE":
+            aslug = _canonical_slug(product)
+            if aslug and aslug != "unknown":
+                _add("actors", aslug, product.strip(), item_id, entities["actors"])
+        elif cat == "BOTNET_C2":
+            aslug = _canonical_slug(vendor)
+            if aslug and aslug != "botnet-c2":
+                _add("actors", aslug, vendor.strip(), item_id, entities["actors"])
+
+        it["entities"] = entities
+
+    return pivot_index
+
+
 def _save_sqlite(items: list[dict[str, Any]]) -> None:
     conn = sqlite3.connect(DB_PATH)
     try:
@@ -616,6 +817,145 @@ def _save_sqlite(items: list[dict[str, Any]]) -> None:
         conn.commit()
     finally:
         conn.close()
+
+
+TARGETED_CATS = {"RANSOMWARE", "SEC_8K", "CCCS"}
+ADVISORY_CATS = {"KEV", "ICS", "ADVISORY", "BOTNET_C2"}
+REGION_DEFS: tuple[tuple[str, str, set[str] | None], ...] = (
+    ("global", "Global", None),
+    ("canada", "Canada", {"CA"}),
+    ("north_america", "North America", {"CA", "US", "MX"}),
+    (
+        "europe",
+        "Europe",
+        {
+            "GB", "UK", "DE", "FR", "NL", "IT", "ES", "CH", "SE", "PL", "RU", "UA",
+            "BE", "AT", "NO", "FI", "DK", "IE", "PT", "RO", "CZ", "LV", "GR", "HU",
+            "BG", "HR", "SK", "SI", "LT", "EE", "LU",
+        },
+    ),
+    (
+        "asia_pacific",
+        "Asia-Pacific",
+        {
+            "JP", "KR", "CN", "IN", "AU", "NZ", "SG", "TW", "HK", "ID", "TH", "VN",
+            "MY", "PH", "PK", "BD",
+        },
+    ),
+)
+
+
+def _build_geo_stats(
+    all_items: list[dict[str, Any]],
+    pivot_index: dict[str, dict[str, dict[str, Any]]],
+) -> dict[str, Any]:
+    """Queries 30 UTC days of distinct threats from threatwatch.db for region/country sparklines."""
+    today = datetime.now(timezone.utc).date()
+    dates = [(today - timedelta(days=29 - i)).isoformat() for i in range(30)]
+    date_idx = {d: i for i, d in enumerate(dates)}
+
+    current_entities = {str(it.get("id") or ""): (it.get("entities") or {}) for it in all_items}
+
+    conn = sqlite3.connect(DB_PATH)
+    try:
+        rows = conn.execute(
+            """
+            SELECT id, country_code, country_name, category, vendor,
+                   COALESCE(NULLIF(substr(published_at, 1, 10), ''), substr(updated_at, 1, 10)) AS day
+            FROM threats
+            WHERE COALESCE(NULLIF(substr(published_at, 1, 10), ''), substr(updated_at, 1, 10)) >= ?
+            """,
+            (dates[0],),
+        ).fetchall()
+    finally:
+        conn.close()
+
+    def _new_bucket(label: str) -> dict[str, Any]:
+        return {
+            "label": label,
+            "targeted": 0,
+            "advisories": 0,
+            "trend_30d": [0] * 30,
+            "by_category": {},
+            "_ent_counts": {},
+            "_ent_meta": {},
+        }
+
+    regions_acc: dict[str, dict[str, Any]] = {rid: _new_bucket(rlbl) for rid, rlbl, _ in REGION_DEFS}
+    countries_acc: dict[str, dict[str, Any]] = {}
+
+    def _accum(acc: dict[str, Any], row_id: str, cat: str, day: str, vendor: str) -> None:
+        if cat in TARGETED_CATS:
+            acc["targeted"] += 1
+        elif cat in ADVISORY_CATS:
+            acc["advisories"] += 1
+        d_i = date_idx.get(day)
+        if d_i is not None:
+            acc["trend_30d"][d_i] += 1
+        acc["by_category"][cat] = acc["by_category"].get(cat, 0) + 1
+
+        ents = current_entities.get(row_id)
+        if ents:
+            for e_type in ("suppliers", "companies"):
+                for slug in ents.get(e_type) or []:
+                    key = (e_type, slug)
+                    acc["_ent_counts"][key] = acc["_ent_counts"].get(key, 0) + 1
+                    lbl = ((pivot_index.get(e_type) or {}).get(slug) or {}).get("label") or slug
+                    acc["_ent_meta"][key] = lbl
+        elif cat in ("KEV", "ICS", "ADVISORY"):
+            sup = _canonical_supplier(vendor)
+            if sup:
+                key = ("suppliers", sup[0])
+                acc["_ent_counts"][key] = acc["_ent_counts"].get(key, 0) + 1
+                acc["_ent_meta"][key] = sup[1]
+        elif cat in ("RANSOMWARE", "SEC_8K"):
+            cslug = _canonical_slug(vendor)
+            if cslug and cslug not in ("unknown-victim", "public-company"):
+                key = ("companies", cslug)
+                acc["_ent_counts"][key] = acc["_ent_counts"].get(key, 0) + 1
+                acc["_ent_meta"][key] = _strip_org_noise(vendor) or vendor
+
+    for row_id, cc_raw, cname_raw, cat_raw, vendor_raw, day_raw in rows:
+        cc = str(cc_raw or "").strip().upper()
+        cat = str(cat_raw or "").strip().upper()
+        day = str(day_raw or "")[:10]
+        vendor = str(vendor_raw or "")
+        cname = str(cname_raw or cc or "Unknown").split(" (")[0]
+        if cc == "UK":
+            cc = "GB"
+        if cc:
+            if cc not in countries_acc:
+                countries_acc[cc] = _new_bucket(COUNTRY_CENTROIDS.get(cc, (cname, 0, 0))[0])
+            _accum(countries_acc[cc], str(row_id), cat, day, vendor)
+        for rid, _, codes in REGION_DEFS:
+            if codes is None or cc in codes:
+                _accum(regions_acc[rid], str(row_id), cat, day, vendor)
+
+    def _finalize(acc: dict[str, Any]) -> dict[str, Any]:
+        trend = acc["trend_30d"]
+        last7 = sum(trend[-7:])
+        prev7 = sum(trend[-14:-7])
+        delta = round(((last7 - prev7) / prev7) * 100) if prev7 > 0 else None
+        top_raw = sorted(acc["_ent_counts"].items(), key=lambda kv: (-kv[1], kv[0][1]))[:3]
+        top_ents = [
+            {"type": k[0], "slug": k[1], "label": acc["_ent_meta"].get(k, k[1]), "count": cnt}
+            for k, cnt in top_raw
+        ]
+        return {
+            "label": acc["label"],
+            "targeted": acc["targeted"],
+            "advisories": acc["advisories"],
+            "trend_30d": trend,
+            "delta_7d_pct": delta,
+            "by_category": acc["by_category"],
+            "top_entities": top_ents,
+        }
+
+    return {
+        "dates": dates,
+        "regions": {rid: _finalize(acc) for rid, acc in regions_acc.items()},
+        "countries": {cc: _finalize(acc) for cc, acc in countries_acc.items()},
+    }
 
 
 def main() -> int:
@@ -672,15 +1012,20 @@ def main() -> int:
         )
     )
 
+    pivot_index = _attach_entities_and_build_pivot(all_items)
+    _save_sqlite(all_items)
+    geo_stats = _build_geo_stats(all_items, pivot_index)
+
     payload = {
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
         "total_count": len(all_items),
         "feed_stats": feed_stats,
         "profiles": profiles,
+        "pivot_index": pivot_index,
+        "geo_stats": geo_stats,
         "threats": all_items,
     }
     OUT_JSON.write_text(json.dumps(payload, indent=2), encoding="utf-8")
-    _save_sqlite(all_items)
     print(f"[fetch_feeds] Saved {len(all_items)} normalized threats -> {OUT_JSON}")
     return 0
 
