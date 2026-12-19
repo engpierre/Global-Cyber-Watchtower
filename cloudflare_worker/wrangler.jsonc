@@ -1,0 +1,35 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "global-cyber-watchtower",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-09",
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "invocation_logs": true
+    },
+    "traces": {
+      "enabled": true
+    }
+  },
+  "triggers": {
+    "crons": ["15 8 * * *"]
+  },
+  "ai": {
+    "binding": "AI"
+  },
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "watchtower-db",
+      "database_id": "1e613180-19a6-43ae-b560-c5dbf5ae4a6f",
+      "migrations_dir": "migrations"
+    }
+  ]
+}

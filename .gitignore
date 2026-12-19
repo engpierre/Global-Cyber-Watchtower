@@ -13,3 +13,5 @@ dist/
 .dev.vars*
 !.dev.vars.example
 !.env.example
+video_studio/out/
+video_studio/tmp/

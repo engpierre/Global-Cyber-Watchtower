@@ -1,0 +1,3997 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Global Cyber Watchtower — Live Threat Intelligence</title>
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.css">
+  <script src="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js" defer></script>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #060913;
+      --panel: #0c1222;
+      --panel-2: #111a30;
+      --border: #1e293b;
+      --control-border: #7888a0;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --crit: #ef4444;
+      --high: #f59e0b;
+      --ok: #10b981;
+      --match: #a855f7;
+      --scrollbar-thumb: #334155;
+      --scrollbar-track: #0b1020;
+      scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+    }
+    @supports not (scrollbar-color: auto) {
+      .scroller { scrollbar-width: auto; }
+      .scroller::-webkit-scrollbar { width: 8px; height: 8px; }
+      .scroller::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 4px; }
+      .scroller::-webkit-scrollbar-track { background: var(--scrollbar-track); }
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    }
+    .app {
+      display: grid;
+      grid-template-rows: auto auto auto auto auto 1fr;
+      height: 100dvh;
+      overflow: hidden;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 6px 16px;
+      min-height: 44px;
+      background: #0B111A;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+      flex-wrap: nowrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
+    .brand-title {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+    }
+    .visually-hidden:where(:not(:focus-within, :active)) {
+      position: absolute !important;
+      clip-path: inset(50%) !important;
+      overflow: hidden !important;
+      width: 1px !important;
+      height: 1px !important;
+      margin: -1px !important;
+      padding: 0 !important;
+      border: 0 !important;
+      white-space: nowrap !important;
+    }
+    .skip-link:focus-visible {
+      position: fixed;
+      top: 10px;
+      left: 10px;
+      z-index: 100;
+      background: #0369a1;
+      color: #fff;
+      padding: 10px 14px;
+      border-radius: 8px;
+      text-decoration: none;
+      font-weight: 700;
+      font-size: 13px;
+    }
+    :where(a:any-link, button, input, select, textarea):focus-visible {
+      outline: 3px solid #38bdf8;
+      outline-offset: 2px;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      * { transition: none !important; animation: none !important; }
+    }
+    .pulse-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--ok);
+      box-shadow: 0 0 10px var(--ok);
+    }
+    .stats {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: nowrap;
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .stat-pill {
+      background: transparent;
+      border: 0;
+      border-right: 1px solid rgba(148, 163, 184, 0.2);
+      padding: 0 10px 0 0;
+      border-radius: 0;
+      color: var(--muted);
+    }
+    .stat-pill:nth-child(3) { border-right: 0; padding-right: 0; }
+    .stat-pill:nth-child(4) { display: none; }
+    .stat-pill b { color: var(--text); font-weight: 700; }
+    .toolbar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 16px;
+      min-height: 42px;
+      background: #0B111A;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+      flex-wrap: nowrap;
+    }
+    #profileTabs.btn-group {
+      gap: 0;
+      flex-wrap: nowrap;
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 6px;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    #profileTabs button {
+      border: 0;
+      border-right: 1px solid rgba(148, 163, 184, 0.16);
+      border-radius: 0;
+      background: #111827;
+      color: #cbd5e1;
+      min-block-size: 30px;
+      padding: 4px 10px;
+      font-size: 12px;
+      white-space: nowrap;
+    }
+    #profileTabs button:last-child { border-right: 0; }
+    #profileTabs button.active {
+      background: #1e293b;
+      color: #38bdf8;
+      font-weight: 700;
+    }
+    .btn-group { display: flex; gap: 6px; flex-wrap: nowrap; align-items: center; flex-shrink: 0; }
+    button, select, input {
+      font: inherit;
+      color: var(--text);
+      background: #111827;
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-size: 12.5px;
+      min-block-size: 30px;
+      min-inline-size: 30px;
+    }
+    ::placeholder { color: #94a3b8; opacity: 1; }
+    @media (pointer: coarse) {
+      button, select, input, .inc-link {
+        min-block-size: 44px;
+        min-inline-size: 44px;
+      }
+    }
+    button { cursor: pointer; transition: border-color .15s, background .15s; }
+    button:hover { border-color: var(--accent); }
+    button.active {
+      background: rgba(56, 189, 248, 0.2);
+      border-color: var(--accent);
+      color: #fff;
+      font-weight: 600;
+    }
+    button.primary {
+      background: #0369a1;
+      border-color: #38bdf8;
+      color: #fff;
+      font-weight: 600;
+    }
+    button.primary:hover { background: #075985; }
+    input[type="search"] {
+      width: 100%;
+      min-width: 160px;
+      max-width: none;
+    }
+    .search-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      flex: 1 1 180px;
+      min-width: 180px;
+    }
+    .lens-ribbon {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 4px 16px;
+      min-height: 34px;
+      background: #090e17;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+      overflow-x: auto;
+      white-space: nowrap;
+      scrollbar-width: thin;
+    }
+    .lens-ribbon .quick-chips-bar {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 0;
+      margin: 0;
+      border: 0;
+      background: transparent;
+      flex-wrap: nowrap;
+      flex-shrink: 0;
+    }
+    .lens-ribbon #fveySectorBar {
+      padding-right: 10px;
+      border-right: 1px solid rgba(148, 163, 184, 0.2);
+    }
+    .lens-ribbon .quick-chips-label {
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: #64748b;
+      text-transform: uppercase;
+      margin-right: 2px;
+    }
+    .lens-ribbon .quick-chip {
+      min-block-size: 26px;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 11.5px;
+      font-weight: 600;
+      background: rgba(17, 24, 39, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      color: #cbd5e1;
+      white-space: nowrap;
+    }
+    .lens-ribbon .quick-chip:hover { border-color: #38bdf8; color: #ffffff; }
+    .lens-ribbon .quick-chip.active,
+    .lens-ribbon .fvey-chip.active {
+      background: #1e293b;
+      border-color: #38bdf8;
+      color: #ffffff;
+    }
+    #quickChipsBar #btnResetView { display: none; }
+    .keyword-filter-bar[hidden] { display: none !important; }
+    .keyword-filter-bar:empty { display: none !important; }
+    .search-label {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    #entity-quick-select {
+      min-block-size: 36px;
+      max-width: 270px;
+    }
+    .quick-chips-bar[hidden] { display: none; }
+    .quick-chips-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      padding: 6px 18px;
+      background: #080d1a;
+      border-bottom: 1px solid var(--border);
+    }
+    .quick-chips-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      margin-right: 4px;
+    }
+    .quick-chip-active {
+      background: rgba(56, 189, 248, 0.24) !important;
+      border-color: #38bdf8 !important;
+      color: #ffffff !important;
+      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.55);
+    }
+    .quick-reset-btn {
+      margin-left: auto;
+      min-block-size: 28px;
+      min-inline-size: 28px;
+      padding: 2px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--panel-2);
+      border: 1px solid var(--control-border);
+      color: #cbd5e1;
+    }
+    .quick-reset-btn.is-filtered {
+      background: #0369a1;
+      border-color: #38bdf8;
+      color: #ffffff;
+      font-weight: 700;
+    }
+    .quick-reset-btn.is-filtered:hover {
+      background: #075985;
+    }
+    main {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 440px;
+      min-height: 0;
+    }
+    @media (max-width: 1440px) {
+      main { grid-template-columns: minmax(0, 1fr) 360px; }
+      .toolbar { gap: 8px; padding: 6px 14px; }
+      #entity-quick-select { max-width: 220px; }
+      input[type="search"] { min-width: 150px; flex: 0 1 180px; }
+    }
+    @media (max-width: 1200px) {
+      main { grid-template-columns: minmax(0, 1fr) 330px; }
+      .legend { gap: 8px; padding: 6px 9px; font-size: 11px; }
+    }
+    @media (max-height: 780px) {
+      .app { height: auto; min-height: 100dvh; overflow-y: auto; }
+      main { min-height: 480px; }
+      .globe-wrap { min-height: 460px; }
+      .side { max-height: 75dvh; }
+    }
+    @media (max-width: 960px) {
+      main { grid-template-columns: 1fr; grid-template-rows: 46dvh 1fr; }
+    }
+    .globe-wrap {
+      position: relative;
+      background: radial-gradient(circle at 50% 45%, #0c1730 0%, #050811 78%);
+      min-height: 0;
+      overflow: hidden;
+    }
+    #globeViz { width: 100%; height: 100%; }
+    .globe-hud {
+      position: absolute;
+      left: 14px;
+      bottom: 14px;
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      z-index: 5;
+    }
+    .legend {
+      position: absolute;
+      left: 14px;
+      top: 14px;
+      background: rgba(12, 18, 34, 0.85);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 12px;
+      display: flex;
+      gap: 12px;
+      z-index: 5;
+      backdrop-filter: blur(6px);
+    }
+    .basemap-hud {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      z-index: 5;
+    }
+    .maplibregl-popup-content {
+      background: #0c1222 !important;
+      color: #e2e8f0 !important;
+      border: 1px solid var(--control-border);
+      border-radius: 8px !important;
+      padding: 8px 10px !important;
+      font-size: 12.5px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65) !important;
+    }
+    .maplibregl-popup-anchor-bottom .maplibregl-popup-tip { border-top-color: #0c1222 !important; }
+    .maplibregl-popup-anchor-top .maplibregl-popup-tip { border-bottom-color: #0c1222 !important; }
+    .maplibregl-popup-anchor-left .maplibregl-popup-tip { border-right-color: #0c1222 !important; }
+    .maplibregl-popup-anchor-right .maplibregl-popup-tip { border-left-color: #0c1222 !important; }
+    .maplibregl-ctrl-attrib {
+      background: rgba(12, 18, 34, 0.78) !important;
+      color: #94a3b8 !important;
+      font-size: 11px !important;
+    }
+    .maplibregl-ctrl-attrib a { color: #38bdf8 !important; }
+    .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; }
+    .side {
+      display: flex;
+      flex-direction: column;
+      border-left: 1px solid var(--border);
+      background: var(--panel);
+      min-height: 0;
+      overflow: hidden;
+    }
+    .daily-brief-card[hidden] { display: none; }
+    .daily-brief-card {
+      flex: 0 1 auto;
+      min-height: 0;
+      background: #0f172a;
+      border-bottom: 1px solid var(--border);
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .brief-toggle {
+      width: 100%;
+      min-block-size: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 10px;
+      background: #131c33;
+      border: 1px solid var(--control-border);
+      border-radius: 8px;
+      color: #f8fafc;
+      font-weight: 700;
+      font-size: 13px;
+      text-align: left;
+    }
+    .brief-right {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .brief-stale-badge[hidden] { display: none; }
+    .brief-stale-badge {
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      background: #1e293b;
+      border: 1px solid #475569;
+      color: #cbd5e1;
+    }
+    .brief-body[hidden] { display: none; }
+    .brief-body {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 12.5px;
+      line-height: 1.45;
+      color: #cbd5e1;
+      max-height: clamp(180px, 38vh, 360px);
+      overflow-y: auto;
+      padding: 2px 4px 12px 0;
+      scrollbar-width: thin;
+      scrollbar-color: #334155 transparent;
+    }
+    .brief-body::-webkit-scrollbar { width: 5px; }
+    .brief-body::-webkit-scrollbar-thumb { background: #334155; border-radius: 999px; }
+    .tlp-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+    .tlp-clear {
+      background: #0f172a;
+      color: #ffffff;
+      border: 1px solid #94a3b8;
+    }
+    .tlp-green {
+      background: rgba(22, 163, 74, 0.2);
+      color: #4ade80;
+      border: 1px solid #22c55e;
+    }
+    .brief-inline-cite {
+      display: inline-block;
+      padding: 1px 6px;
+      margin: 0 2px;
+      border-radius: 5px;
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      background: rgba(56, 189, 248, 0.14);
+      color: #7dd3fc;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .brief-inline-cite:hover { background: rgba(56, 189, 248, 0.26); color: #ffffff; }
+    .wallboard-overlay[hidden] { display: none; }
+    .wallboard-overlay {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      width: min(490px, calc(100% - 28px));
+      max-height: calc(100% - 88px);
+      overflow-y: auto;
+      z-index: 25;
+      background: rgba(8, 13, 24, 0.9);
+      backdrop-filter: blur(10px);
+      border: 1.5px solid rgba(56, 189, 248, 0.45);
+      border-radius: 14px;
+      padding: 14px 16px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+      color: #f8fafc;
+    }
+    .wb-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .wb-title {
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      color: #38bdf8;
+      text-transform: uppercase;
+    }
+    .wb-bluf {
+      font-size: 15px;
+      line-height: 1.45;
+      color: #f8fafc;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(15, 23, 42, 0.92);
+      border-left: 3px solid #38bdf8;
+      margin-bottom: 12px;
+    }
+    .wb-alerts-title {
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      color: #fca5a5;
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+    .wb-alerts-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .wb-alert-btn {
+      width: 100%;
+      min-block-size: 36px;
+      text-align: left;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      color: #f8fafc;
+      font-size: 13.5px;
+      line-height: 1.35;
+      cursor: pointer;
+    }
+    .wb-alert-btn:hover { border-color: #38bdf8; background: rgba(30, 41, 59, 0.95); }
+    .badge.OTICS {
+      background: rgba(234, 88, 12, 0.22);
+      color: #fdba74;
+      border: 1px solid rgba(249, 115, 22, 0.6);
+    }
+    .fvey-chip.active {
+      background: #0e7490;
+      border-color: #38bdf8;
+      color: #ffffff;
+    }
+    .badge.ATTACK {
+      background: rgba(139, 92, 246, 0.2);
+      color: #ddd6fe;
+      border: 1px solid rgba(167, 139, 250, 0.55);
+    }
+    .sync-cache-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+      border: 1px solid #334155;
+      background: #0f172a;
+      color: #94a3b8;
+    }
+    .sync-cache-pill.is-cached {
+      border-color: #f59e0b;
+      background: rgba(245, 158, 11, 0.14);
+      color: #fcd34d;
+    }
+    .sync-cache-pill.is-live {
+      border-color: rgba(16, 185, 129, 0.5);
+      background: rgba(16, 185, 129, 0.12);
+      color: #6ee7b7;
+    }
+    #printBlufSheet { display: none; }
+    @media print {
+      body > *:not(#printBlufSheet) { display: none !important; }
+      #printBlufSheet {
+        display: block !important;
+        background: #ffffff !important;
+        color: #0f172a !important;
+        font-family: system-ui, -apple-system, Segoe UI, sans-serif;
+        padding: 20px;
+        line-height: 1.45;
+      }
+      #printBlufSheet h1 { font-size: 20px; margin: 0 0 6px 0; color: #0f172a; }
+      #printBlufSheet .p-meta { font-size: 12px; color: #475569; margin-bottom: 14px; border-bottom: 2px solid #0f172a; padding-bottom: 8px; }
+      #printBlufSheet .p-sec { margin-bottom: 10px; font-size: 13.5px; }
+      #printBlufSheet .p-sec strong { color: #0f172a; }
+    }
+    .ask-ai-btn {
+      background: #0c1f36;
+      border: 1px solid #38bdf8;
+      color: #e0f2fe;
+      font-weight: 700;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .ask-ai-btn:hover { background: #132d4c; }
+    .ask-ai-drawer[hidden] { display: none !important; }
+    .ask-ai-drawer {
+      position: fixed;
+      top: 130px;
+      right: 0;
+      width: min(440px, 95vw);
+      height: calc(100vh - 130px);
+      z-index: 75;
+      background: #0B111A;
+      border-left: 1px solid rgba(56, 189, 248, 0.4);
+      box-shadow: -16px 0 42px rgba(0, 0, 0, 0.75);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 14px 16px;
+      overflow-y: auto;
+    }
+    .ask-ai-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+      padding-bottom: 8px;
+    }
+    .ask-ai-form {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+    .ask-ai-form input { flex: 1 1 auto; min-width: 0; }
+    .ask-ai-samples {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .ask-ai-sample {
+      font-size: 11.5px;
+      padding: 3px 8px;
+      min-block-size: 26px;
+      background: #111827;
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      color: #cbd5e1;
+      text-align: left;
+    }
+    .ask-ai-sample:hover { border-color: #38bdf8; color: #ffffff; }
+    .ask-ai-status {
+      font-size: 12px;
+      color: #94a3b8;
+      min-height: 18px;
+    }
+    .ask-ai-status.is-err { color: #fca5a5; }
+    .ask-ai-result[hidden] { display: none; }
+    .ask-ai-result {
+      background: #111827;
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-left: 3px solid #38bdf8;
+      border-radius: 6px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .ask-ai-answer {
+      font-size: 13.5px;
+      line-height: 1.5;
+      color: #f8fafc;
+    }
+    .bluf-trigger-btn {
+      background: linear-gradient(180deg, #b45309, #92400e);
+      border: 1px solid #f59e0b;
+      color: #ffffff;
+      font-weight: 700;
+    }
+    .bluf-trigger-btn:hover {
+      background: linear-gradient(180deg, #d97706, #b45309);
+      border-color: #fbbf24;
+    }
+    body.wallboard-mode .toolbar,
+    body.wallboard-mode .side,
+    body.wallboard-mode .area-stats,
+    body.wallboard-mode .lens-ribbon,
+    body.wallboard-mode #fveySectorBar,
+    body.wallboard-mode #quickChipsBar,
+    body.wallboard-mode #keywordFilterBar,
+    body.wallboard-mode #pivotBanner,
+    body.wallboard-mode .legend,
+    body.wallboard-mode .basemap-hud { display: none !important; }
+    body.wallboard-mode main {
+      grid-template-columns: 1fr !important;
+      height: calc(100vh - 54px) !important;
+    }
+    body.wallboard-mode .globe-wrap { height: 100% !important; }
+    .brief-headline {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: #f8fafc;
+      line-height: 1.35;
+    }
+    .brief-row strong {
+      color: #f8fafc;
+      font-weight: 600;
+    }
+    .brief-cited {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-top: 2px;
+    }
+    .brief-cite-btn {
+      min-block-size: 28px;
+      min-inline-size: 28px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-size: 11.5px;
+      font-weight: 600;
+      background: #0c182c;
+      border: 1px solid #38bdf8;
+      color: #e0f2fe;
+    }
+    .brief-cite-btn:hover { background: #122643; }
+    @media (max-width: 960px) {
+      .brief-body { max-height: 145px; }
+    }
+    .sync-footer {
+      border-top: 1px solid var(--border);
+      background: #080d1a;
+      padding: 7px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+    }
+    .sync-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #0f172a;
+      color: #cbd5e1;
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+    .feed-list {
+      flex: 1 1 auto;
+      min-height: 0;
+      list-style: none;
+      margin: 0;
+      overflow-y: auto;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .card {
+      width: 100%;
+      text-align: left;
+      display: block;
+      background: var(--panel-2);
+      border: 1px solid var(--control-border);
+      border-left: 4px solid var(--high);
+      border-radius: 10px;
+      padding: 10px 12px;
+      cursor: pointer;
+    }
+    .card:hover { border-color: var(--accent); }
+    .card.CRITICAL { border-left-color: var(--crit); }
+    .card.MATCHED { box-shadow: inset 0 0 0 1px rgba(168, 85, 247, 0.45); }
+    .card.selected { outline: 2px solid var(--accent); }
+    .badges { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 5px; font-size: 11px; }
+    .badge {
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      background: #1e293b;
+      color: #cbd5e1;
+    }
+    .badge.CONFIRMED { background: rgba(16, 185, 129, 0.18); color: #34d399; }
+    .badge.CLAIMED { background: rgba(245, 158, 11, 0.18); color: #fbbf24; }
+    .badge.REPORTED { background: rgba(56, 189, 248, 0.18); color: #38bdf8; }
+    .badge.CRITICAL { background: rgba(239, 68, 68, 0.22); color: #f87171; }
+    .badge.STACK { background: rgba(168, 85, 247, 0.25); color: #e9d5ff; }
+    .card-title { font-size: 13.5px; font-weight: 600; line-height: 1.35; margin-bottom: 4px; }
+    .card-meta { font-size: 11.5px; color: var(--muted); display: flex; justify-content: space-between; gap: 8px; }
+    .action-box {
+      margin-top: 8px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: rgba(16, 185, 129, 0.1);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      font-size: 14.5px;
+      line-height: 1.5;
+      color: #a7f3d0;
+    }
+    #incidentDialog[open] {
+      max-width: 740px;
+      padding: 24px 26px;
+      max-height: 88dvh;
+      overflow-y: auto;
+    }
+    .inc-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+    }
+    .inc-close {
+      padding: 4px 10px;
+      font-size: 18px;
+      line-height: 1;
+      border-radius: 8px;
+    }
+    #incidentTitle {
+      margin: 10px 0 8px 0;
+      font-size: 20px;
+      line-height: 1.3;
+      color: #fff;
+    }
+    .inc-meta {
+      font-size: 14px;
+      color: var(--muted);
+      margin-bottom: 14px;
+      line-height: 1.45;
+    }
+    .inc-section {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 12px;
+      font-size: 15px;
+      line-height: 1.55;
+      color: #e2e8f0;
+    }
+    .inc-label {
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--accent);
+      margin-bottom: 6px;
+    }
+    .inc-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 16px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+    .inc-link {
+      display: inline-flex;
+      align-items: center;
+      min-block-size: 36px;
+      min-inline-size: 36px;
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--control-border);
+      background: var(--panel-2);
+      color: var(--accent);
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .inc-link:hover { border-color: var(--accent); }
+    .pivot-banner[hidden] { display: none; }
+    .pivot-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 8px 18px;
+      background: rgba(15, 23, 42, 0.96);
+      border-bottom: 1px solid var(--accent);
+      font-size: 13px;
+      color: #f8fafc;
+    }
+    .pivot-title { font-weight: 600; }
+    .ent-chips {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin: 0 0 12px 0;
+    }
+    .ent-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      min-block-size: 32px;
+      min-inline-size: 32px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 700;
+      background: #0f172a;
+      cursor: pointer;
+    }
+    .ent-cves { color: #38BDF8; border-color: #38BDF8; }
+    .ent-suppliers { color: #F59E0B; border-color: #F59E0B; }
+    .ent-companies { color: #F87171; border-color: #F87171; }
+    .ent-actors { color: #C084FC; border-color: #C084FC; }
+    .ent-tickers { color: #34D399; border-color: #34D399; }
+    .inc-linked[hidden] { display: none; }
+    .inc-linked {
+      margin-top: 12px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .linked-list {
+      list-style: none;
+      margin: 6px 0 0 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 190px;
+      overflow-y: auto;
+    }
+    .linked-row {
+      width: 100%;
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      padding: 7px 10px;
+      border-radius: 8px;
+      background: #0c1222;
+      border: 1px solid var(--control-border);
+      font-size: 12.5px;
+      min-block-size: 36px;
+    }
+    .linked-row:hover { border-color: var(--accent); }
+    .area-strip[hidden] { display: none; }
+    .area-strip {
+      display: grid;
+      grid-template-columns: 1.25fr 1.15fr 1fr 1fr;
+      gap: 8px;
+      align-items: stretch;
+      padding: 6px 16px;
+      background: #0B111A;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+    }
+    @media (max-width: 1100px) {
+      .area-strip { grid-template-columns: 1fr 1fr; }
+    }
+    @media (max-width: 700px) {
+      .area-strip { grid-template-columns: 1fr; }
+    }
+    .area-block {
+      background: #111827;
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      border-radius: 6px;
+      padding: 6px 10px;
+      min-width: 0;
+      min-height: 76px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 4px;
+    }
+    .area-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: nowrap;
+    }
+    .area-k {
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--accent);
+      white-space: nowrap;
+    }
+    .area-split {
+      display: flex;
+      gap: 10px;
+      flex-wrap: nowrap;
+      font-size: 12.5px;
+      font-variant-numeric: tabular-nums;
+      color: var(--text);
+    }
+    .area-hint {
+      font-size: 10.5px;
+      color: var(--muted);
+      line-height: 1.25;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .spark-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex: 1;
+    }
+    .spark-row svg {
+      width: 100%;
+      height: 42px;
+      display: block;
+    }
+    .delta-badge {
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-size: 11.5px;
+      font-weight: 700;
+      white-space: nowrap;
+      background: #1e293b;
+      color: #cbd5e1;
+    }
+    .delta-badge.up { background: rgba(239, 68, 68, 0.22); color: #fca5a5; }
+    .delta-badge.down { background: rgba(16, 185, 129, 0.2); color: #34d399; }
+    .pill-row { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; flex: 1; }
+    #areaTopEnts .cat-pill,
+    #areaTopEnts button {
+      max-width: 148px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .cat-pill {
+      min-block-size: 28px;
+      min-inline-size: 28px;
+      padding: 3px 8px;
+      font-size: 11.5px;
+      border-radius: 6px;
+      border: 1px solid var(--control-border);
+      background: #0c1222;
+      color: var(--text);
+    }
+    .country-link {
+      min-block-size: 26px;
+      min-inline-size: 26px;
+      padding: 2px 8px;
+      font-size: 12.5px;
+      border-radius: 6px;
+      color: var(--accent);
+      border: 1px solid var(--control-border);
+      background: var(--panel-2);
+    }
+    /* Native modal dialog rules per modern-web-guidance */
+    dialog[open] {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      max-width: 680px;
+      width: calc(100% - 32px);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
+    }
+    dialog:modal { overscroll-behavior: contain; }
+    dialog::backdrop {
+      background: rgba(3, 6, 14, 0.84);
+      backdrop-filter: blur(6px);
+      overflow: hidden;
+      overscroll-behavior: contain;
+    }
+    textarea {
+      width: 100%;
+      min-height: 260px;
+      background: #060a14;
+      color: #e2e8f0;
+      border: 1px solid var(--control-border);
+      border-radius: 8px;
+      padding: 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+    }
+    .pin-err { color: #f87171; font-size: 12.5px; min-height: 18px; margin-top: 6px; }
+    .search-wrap { position: relative; display: inline-flex; align-items: center; }
+    .search-dropdown {
+      position: absolute;
+      top: calc(100% + 6px);
+      left: 0;
+      width: min(440px, 92vw);
+      max-height: 420px;
+      overflow-y: auto;
+      z-index: 60;
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.78);
+      padding: 6px;
+    }
+    .sd-group-hdr {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      color: #94a3b8;
+      padding: 6px 8px 4px;
+      border-top: 1px solid rgba(51, 65, 85, 0.7);
+      margin-top: 4px;
+    }
+    .sd-group-hdr:first-child { border-top: 0; margin-top: 0; }
+    .sd-item {
+      width: 100%;
+      min-block-size: 32px;
+      background: transparent;
+      border: 0;
+      border-radius: 6px;
+      padding: 6px 8px;
+      color: #f1f5f9;
+      font: inherit;
+      font-size: 12.5px;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .sd-item:hover, .sd-item:focus-visible { background: rgba(56, 189, 248, 0.16); color: #ffffff; }
+    .sd-action-row {
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      color: #7dd3fc;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+    .sd-ev-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .sd-meta { flex-shrink: 0; font-size: 11px; color: #94a3b8; white-space: nowrap; }
+    .sd-empty { font-size: 12px; color: #94a3b8; padding: 6px 8px; }
+    .keyword-filter-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 16px;
+      background: rgba(15, 23, 42, 0.92);
+      border-bottom: 1px solid rgba(51, 65, 85, 0.75);
+    }
+    .keyword-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: #0f172a;
+      border: 1px solid #38bdf8;
+      color: #f8fafc;
+      border-radius: 999px;
+      padding: 2px 6px 2px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      min-block-size: 28px;
+    }
+    .keyword-pill-x {
+      min-block-size: 24px;
+      min-inline-size: 24px;
+      border: 0;
+      border-radius: 50%;
+      background: rgba(148, 163, 184, 0.2);
+      color: #f8fafc;
+      font-size: 14px;
+      line-height: 1;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+    }
+    .keyword-pill-x:hover { background: rgba(248, 113, 113, 0.35); }
+    .mr-trigger-btn {
+      background: #064e3b;
+      border: 1px solid #34d399;
+      color: #ecfdf5;
+      font-weight: 700;
+    }
+    .mr-trigger-btn:hover { background: #065f46; }
+    #marketReportDialog {
+      width: min(880px, 95vw);
+      max-height: 88vh;
+      overflow-y: auto;
+      padding: 20px 22px;
+    }
+    .mr-summary-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+      margin: 12px 0 16px 0;
+    }
+    .mr-stat-box {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .mr-stat-k { font-size: 11px; color: var(--muted); text-transform: uppercase; font-weight: 700; letter-spacing: 0.04em; }
+    .mr-stat-v { font-size: 20px; font-weight: 800; color: #f8fafc; margin-top: 2px; }
+    .mr-cards { display: flex; flex-direction: column; gap: 12px; }
+    .mr-card {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+    .mr-card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    .mr-ticker-grp { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .mr-ticker { font-size: 16px; font-weight: 800; color: #34d399; }
+    .mr-cname { font-size: 15px; font-weight: 700; color: #f8fafc; }
+    .mr-idx-badge { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 6px; background: #1e293b; color: #cbd5e1; border: 1px solid #334155; }
+    .mr-badges { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .mr-st-badge { font-size: 11.5px; font-weight: 800; padding: 3px 9px; border-radius: 999px; border: 1px solid; }
+    .mr-st-freeze { background: rgba(127, 29, 29, 0.72); color: #fecaca; border-color: #f87171; }
+    .mr-st-restored { background: rgba(6, 78, 59, 0.72); color: #a7f3d0; border-color: #34d399; }
+    .mr-st-review { background: rgba(120, 53, 15, 0.72); color: #fde68a; border-color: #f59e0b; }
+    .mr-st-leak { background: rgba(30, 58, 138, 0.65); color: #bfdbfe; border-color: #60a5fa; }
+    .mr-st-earn { background: rgba(154, 52, 18, 0.82); color: #ffedd5; border-color: #fb923c; }
+    .mr-st-safe { background: rgba(15, 23, 42, 0.9); color: #99f6e4; border-color: #2dd4bf; }
+    .mr-timeline { font-size: 12.5px; color: #cbd5e1; margin: 8px 0; }
+    .mr-summary { font-size: 13.5px; line-height: 1.48; color: #e2e8f0; margin: 6px 0 10px 0; }
+    .mr-card-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .mr-vendors {
+      margin-top: 16px;
+      background: #0b1222;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+    }
+    .mr-vendors summary { cursor: pointer; font-weight: 700; font-size: 13px; color: #fcd34d; min-block-size: 28px; display: flex; align-items: center; }
+    .mr-vendor-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .mr-disclaimer {
+      margin-top: 16px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+  </style>
+</head>
+<body>
+  <div class="app" id="appRoot">
+    <header>
+      <a href="#feedHeading" class="skip-link visually-hidden">Skip to threat feed</a>
+      <div class="brand">
+        <span class="pulse-dot" aria-hidden="true"></span>
+        <h1 class="brand-title">GLOBAL CYBER WATCHTOWER</h1>
+        <span class="tlp-badge tlp-clear" title="Public OSINT Telemetry">TLP:CLEAR</span>
+        <span class="sync-cache-pill" id="syncCachePill">Sync: Pending</span>
+      </div>
+      <div class="stats" id="statsBar"></div>
+      <div class="btn-group">
+        <button type="button" id="btnWallboard" class="bluf-trigger-btn" aria-pressed="false" title="Open fullscreen BLUF Command Briefing">BLUF</button>
+        <button type="button" class="mr-trigger-btn" id="btnMarketReport">Market Impact Report (<span id="mrTriggerCount">0</span>)</button>
+        <button type="button" class="primary" id="btnBrief">Export Team Brief</button>
+        <button type="button" id="btnLock">Lock</button>
+      </div>
+    </header>
+
+    <div class="toolbar">
+      <div class="btn-group" id="profileTabs" role="group" aria-label="Watch profiles"></div>
+      <label for="catFilter" class="visually-hidden">Filter by threat category</label>
+      <select id="catFilter">
+        <option value="ALL">All Categories</option>
+        <option value="CCCS">CCCS Canada (Confirmed)</option>
+        <option value="ICS">CISA ICS / OT (Industrial)</option>
+        <option value="KEV">CISA KEV (Actively Exploited)</option>
+        <option value="CRITICAL_CVE">NVD Critical CVEs</option>
+        <option value="SEC_8K">SEC 8-K Cyber Disclosures</option>
+        <option value="TSX_WIRE">TSX Wire Disclosures</option>
+        <option value="CYBER_PRESS">Cyber Press (Outages / Leaks)</option>
+        <option value="RANSOMWARE">Ransomware (Claimed)</option>
+        <option value="BOTNET_C2">Botnet C2 (Confirmed)</option>
+      </select>
+      <label for="dateFilter" class="visually-hidden">Filter by timeframe</label>
+      <select id="dateFilter">
+        <option value="ALL">All Dates</option>
+        <option value="24">Last 24 Hours</option>
+        <option value="72">Last 72 Hours</option>
+        <option value="168">Last 7 Days</option>
+        <option value="720">Last 30 Days</option>
+      </select>
+      <label for="entity-quick-select" class="visually-hidden">Canadian Companies and Suppliers</label>
+      <select id="entity-quick-select">
+        <option value="">Canadian Companies &amp; Suppliers</option>
+      </select>
+      <label for="searchInput" class="search-label">Search</label>
+      <div id="searchWrap" class="search-wrap">
+        <input type="search" id="searchInput" placeholder="Company, supplier, CVE..." autocomplete="off" aria-expanded="false" aria-controls="searchDropdown">
+        <div id="searchDropdown" class="search-dropdown" role="listbox" aria-label="Search results" hidden></div>
+      </div>
+      <button type="button" id="btnAskAi" class="ask-ai-btn" aria-expanded="false" aria-controls="askAiDrawer">Ask AI</button>
+      <button type="button" id="btnAreaToggle" class="active" aria-expanded="true" aria-controls="areaStatsStrip">Area Stats</button>
+      <button type="button" id="btnToolbarReset" title="Reset filters and globe view" onclick="document.getElementById('btnResetView')?.click()">Reset</button>
+    </div>
+
+    <div class="lens-ribbon" id="lensRibbon">
+      <div id="fveySectorBar" class="quick-chips-bar" role="group" aria-label="Five Eyes and Critical Infrastructure sector filters"></div>
+      <div id="quickChipsBar" class="quick-chips-bar" role="group" aria-label="Quick-pick companies and suppliers"></div>
+    </div>
+    <div id="keywordFilterBar" class="keyword-filter-bar" hidden><span id="keywordFilterPill" class="keyword-pill"></span></div>
+
+    <div id="areaStatsStrip" class="area-strip">
+      <div class="area-block">
+        <div class="area-top">
+          <span class="area-k">Scope &amp; Split</span>
+          <label for="areaSelect" class="visually-hidden">Select area or country</label>
+          <select id="areaSelect" style="min-block-size:30px;padding:3px 8px;font-size:12px;"></select>
+        </div>
+        <div class="area-split" id="areaSplitCounts"></div>
+        <div class="area-hint">Targeted: Ransomware, SEC 8-K, TSX Wire, Press, CCCS &bull; Advisories: KEV, ICS/OT, NVD, Feodo</div>
+      </div>
+      <div class="area-block">
+        <div class="area-top">
+          <span class="area-k">30-Day Activity</span>
+          <span id="areaDeltaBadge" class="delta-badge">Steady</span>
+        </div>
+        <div class="spark-row" id="areaSparkWrap"></div>
+      </div>
+      <div class="area-block">
+        <span class="area-k">Category Split</span>
+        <div class="pill-row" id="areaCatPills"></div>
+      </div>
+      <div class="area-block">
+        <span class="area-k">Top Entities</span>
+        <div class="pill-row" id="areaTopEnts"></div>
+      </div>
+    </div>
+
+    <div id="pivotBanner" class="pivot-banner" hidden>
+      <div class="pivot-title" id="pivotText"></div>
+      <div class="btn-group">
+        <button type="button" id="btnPivotFit">Fit Map to Links</button>
+        <button type="button" id="btnPivotCopy" class="primary">Copy Linked Brief</button>
+        <button type="button" id="btnPivotClear">Clear</button>
+      </div>
+    </div>
+
+    <div id="liveAnnouncer" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
+
+    <main>
+      <section class="globe-wrap">
+        <section id="wallboardOverlay" class="wallboard-overlay" aria-label="Wallboard Command Briefing" hidden>
+          <div class="wb-head">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <span class="tlp-badge tlp-clear">TLP:CLEAR</span>
+              <span class="wb-title">Command Briefing</span>
+              <span class="sync-cache-pill" id="wbSyncPill">Sync: Pending</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <button type="button" id="btnWbPrint" style="min-block-size:32px;padding:4px 10px;">Print BLUF</button>
+              <button type="button" id="btnWallboardExit" style="min-block-size:32px;padding:4px 10px;">Exit (Esc)</button>
+            </div>
+          </div>
+          <div class="wb-bluf" id="wbBlufText">Loading BLUF summary...</div>
+          <div class="wb-alerts-title">Top Critical Alerts</div>
+          <div class="wb-alerts-list" id="wbAlertsList"></div>
+        </section>
+        <div class="legend">
+          <span><i class="dot" aria-hidden="true" style="background:#a855f7"></i>Stack Match</span>
+          <span><i class="dot" aria-hidden="true" style="background:#ef4444"></i>Critical</span>
+          <span><i class="dot" aria-hidden="true" style="background:#f59e0b"></i>High / Claimed</span>
+          <span><i class="dot" aria-hidden="true" style="background:#38bdf8"></i>Reported</span>
+        </div>
+        <div id="globeViz" role="img" aria-label="Interactive 3D globe and map with country and city labels plotting global cyber threats; use the map buttons or threat feed list to navigate without dragging"></div>
+        <div class="basemap-hud" role="group" aria-label="Basemap and projection controls">
+          <button type="button" data-bm="dark" aria-pressed="false">Dark Tactical</button>
+          <button type="button" class="active" data-bm="sat" aria-pressed="true">Satellite Hybrid</button>
+          <button type="button" data-bm="osm" aria-pressed="false">Street</button>
+          <button type="button" id="btnProj" class="active" aria-pressed="true">3D Globe</button>
+        </div>
+        <div class="globe-hud" role="group" aria-label="Globe navigation controls">
+          <button type="button" data-pov="ca">Canada Focus</button>
+          <button type="button" data-pov="global">Global</button>
+          <button type="button" data-pov="na">North America</button>
+          <button type="button" data-pov="eu">Europe</button>
+          <button type="button" data-pov="apac">Asia-Pacific</button>
+          <button type="button" id="btnZoomIn" aria-label="Zoom in map">+</button>
+          <button type="button" id="btnZoomOut" aria-label="Zoom out map">&minus;</button>
+          <button type="button" id="btnPanLeft" aria-label="Pan map left">&larr;</button>
+          <button type="button" id="btnPanRight" aria-label="Pan map right">&rarr;</button>
+        </div>
+      </section>
+
+      <aside class="side" aria-labelledby="feedHeading">
+        <section id="dailyBriefCard" class="daily-brief-card" aria-labelledby="briefCardHeading" hidden>
+          <button type="button" id="btnBriefToggle" class="brief-toggle" aria-expanded="true" aria-controls="dailyBriefBody">
+            <span id="briefCardHeading">Daily Cyber Brief (BLUF)</span>
+            <span class="brief-right">
+              <span class="tlp-badge tlp-clear">TLP:CLEAR</span>
+              <span id="briefStaleBadge" class="brief-stale-badge" hidden>Previous Brief</span>
+              <span id="briefChevron" aria-hidden="true">&#9662;</span>
+            </span>
+          </button>
+          <div id="dailyBriefBody" class="brief-body scroller">
+            <div class="brief-headline" id="briefHeadline"></div>
+            <div class="brief-row"><strong>BLUF:</strong> <span id="briefBluf"></span></div>
+            <div class="brief-row"><strong>Situation:</strong> <span id="briefSituation"></span></div>
+            <div class="brief-row"><strong>Operational Impact:</strong> <span id="briefOpsImpact"></span></div>
+            <div class="brief-row" id="briefFiveEyesRow"><strong>Five Eyes / OT Exposure:</strong> <span id="briefFiveEyes"></span></div>
+            <div class="brief-row" id="briefPostureRow"><strong>Recommended Posture:</strong> <span id="briefPosture"></span></div>
+            <div class="brief-cited" id="briefCitedList" role="group" aria-label="Cited incidents"></div>
+          </div>
+        </section>
+        <h2 id="feedHeading" class="visually-hidden" tabindex="-1">Threat Intelligence Feed</h2>
+        <ul class="feed-list scroller" id="feedList" role="list"></ul>
+        <footer class="sync-footer">
+          <span class="sync-pill" id="syncFooterPill">Waiting for sync...</span>
+        </footer>
+      </aside>
+    </main>
+  </div>
+
+  <dialog id="pinDialog" closedby="none" aria-labelledby="pinTitle">
+    <h1 id="pinTitle" style="margin:0 0 8px 0;font-size:18px;">Watchtower Access PIN</h1>
+    <p id="pinHint" style="margin:0 0 12px 0;font-size:13px;color:var(--muted);">Enter your team access PIN to view live threat telemetry.</p>
+    <form id="pinForm">
+      <label for="pinInput" style="display:block;font-size:13px;font-weight:600;margin-bottom:6px;">Team Access PIN</label>
+      <input id="pinInput" type="password" inputmode="numeric" autocomplete="current-password" aria-describedby="pinHint pinErr" required autofocus style="width:100%;font-size:16px;padding:10px;">
+      <div class="pin-err" id="pinErr" aria-live="polite"></div>
+      <div style="display:flex;justify-content:flex-end;margin-top:10px;">
+        <button type="submit" class="primary">Unlock Watchtower</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="briefDialog" closedby="any" aria-labelledby="briefTitle">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;flex-wrap:wrap;">
+      <h1 id="briefTitle" style="margin:0;font-size:18px;">Executive Team Threat Brief</h1>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <span id="briefExportTlpBadge" class="tlp-badge tlp-green">TLP:GREEN</span>
+        <label for="briefTlpSelect" class="visually-hidden">Export TLP classification</label>
+        <select id="briefTlpSelect" style="min-block-size:32px;font-size:12px;">
+          <option value="TLP:GREEN" selected>TLP:GREEN (Community / Partner)</option>
+          <option value="TLP:CLEAR">TLP:CLEAR (Public OSINT)</option>
+        </select>
+      </div>
+    </div>
+    <p style="margin:0 0 10px 0;font-size:12.5px;color:var(--muted);">Ready to paste into Microsoft Teams, Slack, or Email.</p>
+    <label for="briefText" class="visually-hidden">Executive team threat brief</label>
+    <textarea id="briefText" readonly></textarea>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;flex-wrap:wrap;">
+      <button type="button" id="btnBriefStix">Export STIX 2.1</button>
+      <button type="button" id="btnBriefCsv">Export IoCs (CSV)</button>
+      <button type="button" id="btnPrintBluf">Print BLUF</button>
+      <button type="button" id="btnCopyBrief" class="primary">Copy Brief</button>
+      <form method="dialog" style="margin:0;">
+        <button value="close">Close</button>
+      </form>
+    </div>
+  </dialog>
+
+  <dialog id="marketReportDialog" class="scroller" closedby="any" aria-labelledby="mrTitle">
+    <div class="inc-head">
+      <div>
+        <h1 id="mrTitle" style="margin:0;font-size:20px;color:#f8fafc;">Market Impact Report</h1>
+        <p id="mrSubtitle" style="margin:4px 0 0 0;font-size:12.5px;color:var(--muted);">Public equity operational disruptions &amp; SEC/TSX disclosures (14-day rolling window)</p>
+      </div>
+      <div class="btn-group" style="align-items:center;">
+        <button type="button" id="btnCopyMarketReport" class="primary">Copy Shareable Report</button>
+        <form method="dialog" style="margin:0;">
+          <button value="close" class="inc-close" aria-label="Close Market Impact Report" autofocus>&times;</button>
+        </form>
+      </div>
+    </div>
+    <div id="mrSummaryStrip" class="mr-summary-strip"></div>
+    <div id="mrDirectCards" class="mr-cards"></div>
+    <details id="mrVendorDetails" class="mr-vendors">
+      <summary id="mrVendorSummary">Tech Vendor KEV Patch Advisories (0)</summary>
+      <p style="margin:6px 0 0 0;font-size:12px;color:var(--muted);">Routine CISA KEV / critical CVE software patches on tech vendors are kept separate from corporate operational breaches below.</p>
+      <div id="mrVendorList" class="mr-vendor-list"></div>
+    </details>
+    <div class="mr-disclaimer">Created by MWO Pierre Rouleau &middot; Public OSINT Cyber-Operational Intelligence Only &mdash; Not Financial or Investment Advice.</div>
+  </dialog>
+
+  <dialog id="incidentDialog" class="scroller" closedby="any" aria-labelledby="incidentTitle">
+    <div class="inc-head">
+      <div class="badges" id="incBadges"></div>
+      <form method="dialog" style="margin:0;">
+        <button value="close" class="inc-close" aria-label="Close incident report" autofocus>&times;</button>
+      </form>
+    </div>
+    <h1 id="incidentTitle"></h1>
+    <div class="ent-chips" id="incAttackTactics" role="group" aria-label="MITRE ATT&amp;CK tactics"></div>
+    <div class="ent-chips" id="incEntities" role="group" aria-label="Linked entities"></div>
+    <div class="inc-meta" id="incMeta"></div>
+    <div class="inc-section">
+      <div class="inc-label">What Happened</div>
+      <div id="incSummary"></div>
+    </div>
+    <div class="action-box">
+      <div class="inc-label" style="color:#34d399;">Recommended Action</div>
+      <div id="incAction"></div>
+    </div>
+    <div class="inc-linked" id="incLinkedWrap" hidden>
+      <div class="inc-label" id="incLinkedTitle">Linked Across Feeds (0)</div>
+      <ul class="linked-list scroller" id="incLinkedList" role="list"></ul>
+    </div>
+    <div class="inc-footer">
+      <div class="btn-group" style="align-items:center;">
+        <button type="button" id="btnPrevInc">&larr; Prev</button>
+        <span id="incPos" style="font-size:12.5px;color:var(--muted);padding:0 4px;"></span>
+        <button type="button" id="btnNextInc">Next &rarr;</button>
+      </div>
+      <div class="btn-group" style="align-items:center;flex-wrap:wrap;">
+        <button type="button" id="btnIncStix">Export STIX 2.1</button>
+        <button type="button" id="btnIncCsv">Export IoCs (CSV)</button>
+        <button type="button" id="btnCopyInc" class="primary">Copy 1-Incident Brief</button>
+        <a id="incLink" class="inc-link" href="#" target="_blank" rel="noopener noreferrer">Open Official Advisory &rarr;</a>
+        <form method="dialog" style="margin:0;">
+          <button value="close">Close</button>
+        </form>
+      </div>
+    </div>
+  </dialog>
+  <section id="printBlufSheet" aria-hidden="true"></section>
+  <aside id="askAiDrawer" class="ask-ai-drawer" aria-label="AI Threat Analyst" hidden>
+    <div class="ask-ai-head">
+      <div style="display:flex;align-items:center;gap:8px;">
+        <strong style="font-size:14px;color:#f8fafc;">AI Threat Analyst</strong>
+        <span class="tlp-badge tlp-clear">TLP:CLEAR</span>
+      </div>
+      <button type="button" id="btnAskAiClose" aria-label="Close AI Analyst">&times;</button>
+    </div>
+    <p style="margin:0;font-size:12px;color:#94a3b8;">Ask plain-English questions grounded strictly in live D1 threat records.</p>
+    <form id="askAiForm" class="ask-ai-form">
+      <label for="askAiInput" class="visually-hidden">Ask AI Threat Analyst</label>
+      <input id="askAiInput" type="text" maxlength="300" placeholder="e.g. Canadian OT/ICS freezes this week" required>
+      <button type="submit" id="btnAskAiSubmit" class="primary">Ask</button>
+    </form>
+    <div class="ask-ai-samples">
+      <button type="button" class="ask-ai-sample" data-q="Show Canadian OT/ICS freezes this week">Canadian OT/ICS freezes this week</button>
+      <button type="button" class="ask-ai-sample" data-q="What vendor vulnerabilities hit defense?">Vendor vulnerabilities hitting defense</button>
+    </div>
+    <div id="askAiStatus" class="ask-ai-status" aria-live="polite"></div>
+    <div id="askAiResult" class="ask-ai-result" hidden>
+      <div id="askAiAnswer" class="ask-ai-answer"></div>
+      <div id="askAiCitedList" class="brief-cited" role="group" aria-label="Cited incidents"></div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;">
+        <button type="button" id="btnAskApplyFilters" class="primary" hidden>Apply Filters</button>
+      </div>
+    </div>
+  </aside>
+  <script>
+    let DATA = {
+      generated_at_utc: "",
+      updated_at: "",
+      total_count: 0,
+      feeds_ok_count: 0,
+      feeds_total_count: 0,
+      feed_stats: {},
+      profiles: [],
+      daily_brief: null,
+      direct_victims: [],
+      vendor_advisories: [],
+      market_signals: [],
+      pivot_index: { cves: {}, suppliers: {}, companies: {}, actors: {}, tickers: {} },
+      geo_stats: null,
+      threats: [],
+    };
+
+    // Safari fallback for closedby="any"
+    if (!("closedBy" in HTMLDialogElement.prototype)) {
+      const outside = (e, d) => {
+        const r = d.getBoundingClientRect();
+        return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+      };
+      for (const d of document.querySelectorAll('dialog[closedby="any"]')) {
+        let downOut = false;
+        d.addEventListener("pointerdown", e => { downOut = outside(e, d); });
+        d.addEventListener("pointerup", e => { if (downOut && outside(e, d)) d.close(); });
+      }
+    }
+
+    const pinDialog = document.getElementById("pinDialog");
+    const pinInput = document.getElementById("pinInput");
+    const pinErr = document.getElementById("pinErr");
+    pinDialog.addEventListener("cancel", e => e.preventDefault());
+
+    pinInput.addEventListener("input", () => {
+      pinInput.removeAttribute("aria-invalid");
+      if (pinErr.textContent) pinErr.textContent = "";
+    });
+    document.getElementById("pinForm").addEventListener("submit", async e => {
+      e.preventDefault();
+      const entered = pinInput.value.trim();
+      if (!entered) return;
+      try {
+        const resp = await fetch("/api/auth", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ pin: entered }),
+        });
+        if (resp.ok) {
+          pinErr.textContent = "";
+          pinInput.removeAttribute("aria-invalid");
+          pinInput.value = "";
+          if (pinDialog.open) pinDialog.close();
+          await loadSnapshot();
+          scheduleMapResize();
+        } else {
+          pinInput.setAttribute("aria-invalid", "true");
+          pinErr.textContent = "Invalid PIN. Please try again.";
+          pinInput.select();
+        }
+      } catch {
+        pinInput.setAttribute("aria-invalid", "true");
+        pinErr.textContent = "Network error verifying PIN. Please retry.";
+      }
+    });
+    document.getElementById("btnLock").addEventListener("click", async () => {
+      try {
+        await fetch("/api/logout", { method: "POST", credentials: "same-origin" });
+      } catch {}
+      hydrateSnapshot({
+        generated_at_utc: "",
+        updated_at: "",
+        total_count: 0,
+        feeds_ok_count: 0,
+        feeds_total_count: 0,
+        feed_stats: {},
+        profiles: [],
+        daily_brief: null,
+        direct_victims: [],
+        vendor_advisories: [],
+        market_signals: [],
+        pivot_index: { cves: {}, suppliers: {}, companies: {}, actors: {}, tickers: {} },
+        geo_stats: null,
+        threats: [],
+      });
+      if (!pinDialog.open) pinDialog.showModal();
+    });
+
+    function escapeHtml(s) {
+      return String(s ?? "").replace(/[&<>"']/g, ch => (
+        { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]
+      ));
+    }
+
+    let activeProfile = "ALL";
+    let activeCategory = "ALL";
+    let activeHours = "ALL";
+    let activeFveyOnly = false;
+    let activeSector = "ALL";
+    let searchQuery = "";
+    let activeKeywordFilter = "";
+    let selectedId = null;
+
+    const SEARCH_SYNONYMS = {
+      military: ["military", "defence", "defense", "nato", "armed forces", "dnd", "dod", "army", "navy", "air force", "caf"],
+      energy: ["energy", "power", "grid", "utility", "hydro", "nuclear", "pipeline", "substation"],
+      gov: ["gov", "government", "federal", "ministry", "parliament", "municipal"],
+      telecom: ["telecom", "telecommunications", "isp", "5g", "carrier", "cellular"],
+      finance: ["finance", "bank", "banking", "financial", "swift", "payment"],
+      health: ["health", "healthcare", "hospital", "medical", "pharma"],
+    };
+
+    function buildSearchBlob(t) {
+      const entParts = [];
+      const ents = t?.entities || {};
+      for (const k of ["cves", "suppliers", "companies", "actors", "tickers"]) {
+        const arr = Array.isArray(ents[k]) ? ents[k] : [];
+        for (const slug of arr) {
+          entParts.push(slug);
+          if (k === "tickers") entParts.push(`$${slug}`);
+          const meta = PIVOT_INDEX?.[k]?.[slug];
+          if (meta?.label) entParts.push(meta.label);
+        }
+      }
+      const aff = Array.isArray(t?.affected_companies) ? t.affected_companies.join(" ") : (t?.affected_companies || "");
+      return [
+        t?.title, t?.summary, t?.description, t?.vendor, t?.product,
+        aff, t?.sector, t?.country, t?.country_name, t?.country_code,
+        t?.source, t?.category, t?.cve, t?.id, t?.ops_state, t?.exposure_type, entParts.join(" "),
+      ].map(v => String(v || "")).join(" ").toLowerCase();
+    }
+
+    function matchesSearchQuery(threat, rawQuery) {
+      const q = String(rawQuery || "").trim().toLowerCase();
+      if (!q) return true;
+      const blob = threat._searchBlob || buildSearchBlob(threat);
+      const tokens = q.split(/\s+/).filter(Boolean);
+      return tokens.every(tok => {
+        if (blob.includes(tok)) return true;
+        const syns = SEARCH_SYNONYMS[tok];
+        return Array.isArray(syns) && syns.some(syn => blob.includes(syn));
+      });
+    }
+    let currentThreat = null;
+    let activePivot = null;
+    let map = null;
+    let mapReady = false;
+    let isGlobe = true;
+    let hoverPopup = null;
+    function scheduleMapResize() {
+      if (map) requestAnimationFrame(() => { if (map) map.resize(); });
+    }
+
+    const ROLE_META = {
+      cves: { tag: "CVE", color: "#38BDF8" },
+      suppliers: { tag: "Supplier", color: "#F59E0B" },
+      companies: { tag: "Company", color: "#F87171" },
+      actors: { tag: "Actor", color: "#C084FC" },
+      tickers: { tag: "Equity", color: "#34D399" },
+    };
+    let PIVOT_INDEX = { cves: {}, suppliers: {}, companies: {}, actors: {}, tickers: {} };
+    let GEO_STATS = null;
+    let activeAreaKey = "region:canada";
+    let THREAT_BY_ID = new Map();
+    let REF_NOW_MS = Date.now();
+    function parsePublishedMs(raw) {
+      if (!raw) return NaN;
+      const s = String(raw).trim();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+        return Date.parse(s + "T23:59:59Z");
+      }
+      const norm = s.includes(" ") && !s.includes("T") ? s.replace(" ", "T") + "Z" : s;
+      return Date.parse(norm);
+    }
+
+    const FVEY_CODES = new Set(["CA", "US", "UK", "GB", "AU", "NZ"]);
+    function isThreatFvey(t) {
+      return Boolean(t && (t.five_eyes || FVEY_CODES.has(String(t.country_code || "").toUpperCase())));
+    }
+    function isThreatOtIcs(t) {
+      return Boolean(t && (t.category === "ICS" || (t.sector_tags || []).includes("OT/ICS")));
+    }
+
+    function getFiltered() {
+      const cutoffMs = activeHours === "ALL" ? null : (REF_NOW_MS - Number(activeHours) * 3600 * 1000);
+      return (DATA.threats || []).filter(t => {
+        if (activeProfile !== "ALL" && !(t.matched_profiles || []).includes(activeProfile)) return false;
+        if (activeCategory !== "ALL" && t.category !== activeCategory) return false;
+        if (activeFveyOnly && !isThreatFvey(t)) return false;
+        if (activeSector !== "ALL" && !(t.sector_tags || []).includes(activeSector)) return false;
+        if (cutoffMs !== null) {
+          const ts = parsePublishedMs(t.published_at);
+          if (!Number.isFinite(ts) || ts < cutoffMs) return false;
+        }
+        if (activeKeywordFilter && !matchesSearchQuery(t, activeKeywordFilter)) return false;
+        return true;
+      });
+    }
+
+    const SECTOR_CHIP_DEFS = [
+      { key: "Defense & Aerospace", label: "Defense" },
+      { key: "Energy & Grid", label: "Energy/Grid" },
+      { key: "Telecom", label: "Telecom" },
+      { key: "Transport/Maritime", label: "Transport" },
+      { key: "OT/ICS", label: "OT/ICS" },
+    ];
+
+    function renderFveySectorBar() {
+      const bar = document.getElementById("fveySectorBar");
+      if (!bar) return;
+      const all = DATA.threats || [];
+      const fveyCnt = all.filter(isThreatFvey).length;
+      bar.innerHTML = "";
+
+      const lbl = document.createElement("span");
+      lbl.className = "quick-chips-label";
+      lbl.textContent = "Defense Lens:";
+      bar.appendChild(lbl);
+
+      const fveyBtn = document.createElement("button");
+      fveyBtn.type = "button";
+      fveyBtn.id = "btnFveyToggle";
+      fveyBtn.className = `quick-chip fvey-chip${activeFveyOnly ? " active" : ""}`;
+      fveyBtn.setAttribute("aria-pressed", String(activeFveyOnly));
+      fveyBtn.textContent = `Five Eyes (${fveyCnt})`;
+      fveyBtn.addEventListener("click", () => {
+        activeFveyOnly = !activeFveyOnly;
+        renderFveySectorBar();
+        refreshView(true);
+      });
+      bar.appendChild(fveyBtn);
+
+      for (const sec of SECTOR_CHIP_DEFS) {
+        const cnt = all.filter(t => (t.sector_tags || []).includes(sec.key)).length;
+        const isAct = activeSector === sec.key;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `quick-chip fvey-chip${isAct ? " active" : ""}`;
+        btn.dataset.sector = sec.key;
+        btn.setAttribute("aria-pressed", String(isAct));
+        btn.textContent = `${sec.label} (${cnt})`;
+        btn.addEventListener("click", () => {
+          activeSector = activeSector === sec.key ? "ALL" : sec.key;
+          renderFveySectorBar();
+          refreshView(true);
+        });
+        bar.appendChild(btn);
+      }
+    }
+
+    function pinColor(t) {
+      if ((t.matched_profiles || []).length > 0) return "#a855f7";
+      if (t.severity === "CRITICAL") return "#ef4444";
+      if (t.status === "CLAIMED" || t.severity === "HIGH") return "#f59e0b";
+      return "#38bdf8";
+    }
+
+    function renderStats(list) {
+      const matched = list.filter(t => (t.matched_profiles || []).length > 0).length;
+      const confirmed = list.filter(t => t.status === "CONFIRMED").length;
+      const updated = (DATA.generated_at_utc || "").slice(0, 16).replace("T", " ") + " UTC";
+      document.getElementById("statsBar").innerHTML = `
+        <span class="stat-pill">Showing: <b>${list.length}</b></span>
+        <span class="stat-pill">Stack Matches: <b style="color:#d8b4fe">${matched}</b></span>
+        <span class="stat-pill">Confirmed: <b style="color:#34d399">${confirmed}</b></span>
+        <span class="stat-pill">Updated: <b>${updated}</b></span>
+      `;
+    }
+
+    function renderProfiles() {
+      const el = document.getElementById("profileTabs");
+      const total = (DATA.threats || []).length;
+      const buttons = [`<button type="button" class="${activeProfile === "ALL" ? "active" : ""}" aria-pressed="${activeProfile === "ALL"}" data-prof="ALL">Global (${total})</button>`];
+      for (const p of (DATA.profiles || [])) {
+        const cnt = (DATA.threats || []).filter(t => (t.matched_profiles || []).includes(p.id)).length;
+        const isAct = activeProfile === p.id;
+        buttons.push(`<button type="button" class="${isAct ? "active" : ""}" aria-pressed="${isAct}" data-prof="${escapeHtml(p.id)}">${escapeHtml(p.name)} (${cnt})</button>`);
+      }
+      el.innerHTML = buttons.join("");
+      el.querySelectorAll("button").forEach(b => b.addEventListener("click", () => {
+        activeProfile = b.dataset.prof;
+        renderProfiles();
+        refreshView(true);
+      }));
+    }
+
+    const incidentDialog = document.getElementById("incidentDialog");
+    incidentDialog.addEventListener("close", () => {
+      incidentDialog.returnValue = "";
+      if (!activePivot) updateLinkArcs(null, [], "#38BDF8");
+    });
+
+    function getConnectedThreats(t) {
+      if (!t || !t.entities) return [];
+      const connected = new Map();
+      for (const b of ["tickers", "cves", "suppliers", "companies", "actors"]) {
+        const list = (t.entities || {})[b] || [];
+        for (const slug of list) {
+          const entry = (PIVOT_INDEX[b] || {})[slug];
+          if (!entry || !Array.isArray(entry.ids)) continue;
+          for (const oid of entry.ids) {
+            if (oid === t.id) continue;
+            const other = THREAT_BY_ID.get(oid);
+            if (!other) continue;
+            if (!connected.has(oid)) {
+              connected.set(oid, { threat: other, shared: [] });
+            }
+            connected.get(oid).shared.push(`${ROLE_META[b].tag}: ${entry.label || slug}`);
+          }
+        }
+      }
+      return Array.from(connected.values());
+    }
+
+    function buildArcCoords(lon1, lat1, lon2, lat2) {
+      const dx = lon2 - lon1;
+      const dy = lat2 - lat1;
+      const dist = Math.hypot(dx, dy);
+      if (dist < 0.05) return null;
+      const lift = Math.min(18, dist * 0.16);
+      const pts = [];
+      for (let i = 0; i <= 16; i++) {
+        const u = i / 16;
+        const arch = Math.sin(Math.PI * u) * lift;
+        const lng = lon1 + dx * u;
+        const lat = Math.max(-85, Math.min(85, lat1 + dy * u + arch));
+        pts.push([lng, lat]);
+      }
+      return pts;
+    }
+
+    function updateLinkArcs(anchorThreat, targetThreats, color) {
+      if (!map || !mapReady || !map.getSource("threat-links")) return;
+      if (!anchorThreat || !targetThreats || !targetThreats.length) {
+        map.getSource("threat-links").setData({ type: "FeatureCollection", features: [] });
+        return;
+      }
+      const ax = Number(anchorThreat.lon);
+      const ay = Number(anchorThreat.lat);
+      const features = [];
+      for (const ot of targetThreats.slice(0, 25)) {
+        const coords = buildArcCoords(ax, ay, Number(ot.lon), Number(ot.lat));
+        if (coords) {
+          features.push({
+            type: "Feature",
+            geometry: { type: "LineString", coordinates: coords },
+            properties: { color: color || "#38BDF8" },
+          });
+        }
+      }
+      map.getSource("threat-links").setData({ type: "FeatureCollection", features });
+    }
+
+    function getPivotThreats() {
+      if (!activePivot) return [];
+      return (DATA.threats || []).filter(t => activePivot.ids.has(t.id));
+    }
+
+    function fitMapToThreats(threatsList) {
+      if (!map || !threatsList || !threatsList.length) return;
+      const dur = povAnimMs();
+      if (threatsList.length === 1) {
+        map.flyTo({ center: [Number(threatsList[0].lon), Number(threatsList[0].lat)], zoom: 3.6, duration: dur });
+        return;
+      }
+      const bounds = new maplibregl.LngLatBounds();
+      for (const item of threatsList) bounds.extend([Number(item.lon), Number(item.lat)]);
+      const sw = bounds.getSouthWest();
+      const ne = bounds.getNorthEast();
+      if (Math.abs(ne.lng - sw.lng) < 0.2 && Math.abs(ne.lat - sw.lat) < 0.2) {
+        map.flyTo({ center: [sw.lng, sw.lat], zoom: 3.6, duration: dur });
+      } else {
+        map.fitBounds(bounds, { padding: 64, maxZoom: 5, duration: dur });
+      }
+    }
+
+    function activatePivot(bucket, slug, customCfg = null) {
+      let nextPivot = null;
+      if (customCfg && customCfg.ids && customCfg.ids.size) {
+        nextPivot = {
+          bucket,
+          slug,
+          label: customCfg.label || slug,
+          ids: customCfg.ids,
+          color: customCfg.color || "#F87171",
+        };
+      } else {
+        const entry = (PIVOT_INDEX[bucket] || {})[slug];
+        if (!entry || !Array.isArray(entry.ids) || !entry.ids.length) return;
+        nextPivot = {
+          bucket,
+          slug,
+          label: entry.label || slug,
+          ids: new Set(entry.ids),
+          color: (ROLE_META[bucket] || { color: "#38BDF8" }).color,
+        };
+      }
+      activePivot = nextPivot;
+      if (incidentDialog.open) incidentDialog.close();
+      const qSel = document.getElementById("entity-quick-select");
+      if (qSel) {
+        const optVal = `${bucket}:${slug}`;
+        qSel.value = Array.from(qSel.options).some(o => o.value === optVal) ? optVal : "";
+      }
+      const linked = getPivotThreats();
+      const sources = Array.from(new Set(linked.map(x => x.source))).join(", ");
+      document.getElementById("pivotText").textContent =
+        `Pivot Active: ${activePivot.label} — ${linked.length} linked threat${linked.length === 1 ? "" : "s"} across ${sources}`;
+      document.getElementById("pivotBanner").hidden = false;
+      scheduleMapResize();
+      refreshView(false);
+      updateQuickChipStates();
+      fitMapToThreats(linked);
+      const el = document.getElementById("liveAnnouncer");
+      if (el) el.textContent = `Pivot active for ${activePivot.label}: showing ${linked.length} linked threats`;
+    }
+
+    function clearPivot() {
+      activePivot = null;
+      const qSel = document.getElementById("entity-quick-select");
+      if (qSel) qSel.value = "";
+      document.getElementById("pivotBanner").hidden = true;
+      scheduleMapResize();
+      updateLinkArcs(null, [], "#38BDF8");
+      refreshView(false);
+      updateQuickChipStates();
+      const cnt = getFiltered().length;
+      const el = document.getElementById("liveAnnouncer");
+      if (el) el.textContent = `Pivot cleared. Showing ${cnt} threats`;
+    }
+
+    function isViewFiltered() {
+      return Boolean(
+        activePivot ||
+        activeProfile !== "ALL" ||
+        activeCategory !== "ALL" ||
+        activeHours !== "ALL" ||
+        activeKeywordFilter !== "" ||
+        selectedId !== null ||
+        activeAreaKey !== "region:canada"
+      );
+    }
+
+    function updateQuickChipStates() {
+      const activeKey = activePivot ? `${activePivot.bucket}:${activePivot.slug}` : "";
+      document.querySelectorAll("#quickChipsBar [data-quick-key]").forEach(btn => {
+        const isAct = Boolean(activeKey && btn.dataset.quickKey === activeKey);
+        btn.classList.toggle("quick-chip-active", isAct);
+        btn.setAttribute("aria-pressed", String(isAct));
+      });
+      const resetBtn = document.getElementById("btnResetView");
+      if (resetBtn) {
+        const filtered = isViewFiltered();
+        resetBtn.classList.toggle("is-filtered", filtered);
+        resetBtn.textContent = filtered ? "Clear Filters" : "Reset View";
+      }
+    }
+
+    function hideSearchDropdown() {
+      const dd = document.getElementById("searchDropdown");
+      const si = document.getElementById("searchInput");
+      if (dd) dd.hidden = true;
+      if (si) si.setAttribute("aria-expanded", "false");
+    }
+
+    function applyKeywordFilter(rawQuery) {
+      const q = String(rawQuery || "").trim();
+      if (!q) {
+        clearKeywordFilter();
+        return;
+      }
+      activeKeywordFilter = q;
+      searchQuery = q;
+      hideSearchDropdown();
+      refreshView(true);
+      const matchCount = getFiltered().length;
+      const bar = document.getElementById("keywordFilterBar");
+      const pill = document.getElementById("keywordFilterPill");
+      if (bar && pill) {
+        pill.innerHTML = `<span>Search: &ldquo;${escapeHtml(q)}&rdquo; &middot; ${matchCount} events</span>` +
+          `<button type="button" class="keyword-pill-x" aria-label="Clear search filter" title="Clear search filter">&times;</button>`;
+        pill.querySelector(".keyword-pill-x").addEventListener("click", clearKeywordFilter);
+        bar.hidden = false;
+      }
+      updateQuickChipStates();
+      const el = document.getElementById("liveAnnouncer");
+      if (el) el.textContent = `Search filter active: ${q}, ${matchCount} matching events`;
+    }
+
+    function clearKeywordFilter() {
+      const had = Boolean(activeKeywordFilter || searchQuery);
+      activeKeywordFilter = "";
+      searchQuery = "";
+      hideSearchDropdown();
+      const si = document.getElementById("searchInput");
+      if (si) si.value = "";
+      const bar = document.getElementById("keywordFilterBar");
+      const pill = document.getElementById("keywordFilterPill");
+      if (bar) bar.hidden = true;
+      if (pill) pill.innerHTML = "";
+      populateEntityQuickSelect("");
+      if (had) refreshView(false);
+      updateQuickChipStates();
+      if (had) {
+        const el = document.getElementById("liveAnnouncer");
+        if (el) el.textContent = `Search filter cleared. Showing ${getFiltered().length} events`;
+      }
+    }
+
+    function renderSearchDropdown(rawQuery) {
+      const dd = document.getElementById("searchDropdown");
+      const si = document.getElementById("searchInput");
+      if (!dd || !si) return;
+      const q = String(rawQuery || "").trim();
+      if (!q) {
+        hideSearchDropdown();
+        return;
+      }
+
+      const ql = q.toLowerCase();
+      const matchEnt = item => item.label.toLowerCase().includes(ql) || item.slug.includes(ql);
+      const eqList = QUICK_DATA.directEquities.filter(matchEnt).slice(0, 6);
+      const vaList = QUICK_DATA.vendorAdvisories.filter(matchEnt).slice(0, 6);
+      const caList = QUICK_DATA.caCompanies.filter(matchEnt).slice(0, 6);
+      const supList = QUICK_DATA.suppliers.filter(matchEnt).slice(0, 6);
+      const evMatches = (DATA.threats || []).filter(t => matchesSearchQuery(t, q));
+
+      dd.innerHTML = "";
+
+      const addGroupHdr = label => {
+        const hdr = document.createElement("div");
+        hdr.className = "sd-group-hdr";
+        hdr.textContent = label;
+        dd.appendChild(hdr);
+      };
+
+      if (eqList.length) {
+        addGroupHdr(`Traded Equities — Direct Impact ($TICKER) (${eqList.length})`);
+        for (const eq of eqList) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "sd-item";
+          btn.innerHTML = `<span class="sd-ev-title">${escapeHtml(eq.badgeLabel)} — ${escapeHtml(eq.company_name)}</span><span class="sd-meta">${eq.count} links</span>`;
+          btn.addEventListener("click", () => {
+            hideSearchDropdown();
+            activatePivot("tickers", eq.ticker, {
+              label: `${eq.badgeLabel} (${eq.company_name})`,
+              ids: eq.idSet,
+              color: "#34D399",
+            });
+          });
+          dd.appendChild(btn);
+        }
+      }
+
+      if (vaList.length) {
+        addGroupHdr(`Tech Vendor KEV Advisories ($TICKER) (${vaList.length})`);
+        for (const va of vaList) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "sd-item";
+          btn.innerHTML = `<span class="sd-ev-title">${escapeHtml(va.badgeLabel)} — ${escapeHtml(va.company_name)}</span><span class="sd-meta">${va.count} advisories</span>`;
+          btn.addEventListener("click", () => {
+            hideSearchDropdown();
+            activatePivot("tickers", va.ticker, {
+              label: `${va.badgeLabel} (${va.company_name})`,
+              ids: va.idSet,
+              color: "#F59E0B",
+            });
+          });
+          dd.appendChild(btn);
+        }
+      }
+
+      addGroupHdr(`Canadian Companies Affected (${caList.length})`);
+      if (!caList.length) {
+        const em = document.createElement("div");
+        em.className = "sd-empty";
+        em.textContent = "No matching Canadian companies";
+        dd.appendChild(em);
+      } else {
+        for (const c of caList) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "sd-item";
+          btn.innerHTML = `<span class="sd-ev-title">${escapeHtml(c.label)}</span><span class="sd-meta">${c.count} links</span>`;
+          btn.addEventListener("click", () => {
+            hideSearchDropdown();
+            activatePivot("companies", c.slug);
+          });
+          dd.appendChild(btn);
+        }
+      }
+
+      addGroupHdr(`Suppliers & Vendors (${supList.length})`);
+      if (!supList.length) {
+        const em = document.createElement("div");
+        em.className = "sd-empty";
+        em.textContent = "No matching suppliers";
+        dd.appendChild(em);
+      } else {
+        for (const s of supList) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "sd-item";
+          btn.innerHTML = `<span class="sd-ev-title">${escapeHtml(s.label)}${s.hasCA ? " · CA" : ""}</span><span class="sd-meta">${s.count} links</span>`;
+          btn.addEventListener("click", () => {
+            hideSearchDropdown();
+            activatePivot("suppliers", s.slug);
+          });
+          dd.appendChild(btn);
+        }
+      }
+
+      addGroupHdr(`Matching Events (${evMatches.length})`);
+      if (!evMatches.length) {
+        const em = document.createElement("div");
+        em.className = "sd-empty";
+        em.textContent = "No matching events";
+        dd.appendChild(em);
+      } else {
+        const filterAllBtn = document.createElement("button");
+        filterAllBtn.type = "button";
+        filterAllBtn.className = "sd-item sd-action-row";
+        filterAllBtn.textContent = `Filter map to all ${evMatches.length} matching events`;
+        filterAllBtn.addEventListener("click", () => applyKeywordFilter(q));
+        dd.appendChild(filterAllBtn);
+
+        for (const t of evMatches.slice(0, 8)) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "sd-item";
+          const dt = String(t.published_at || "").slice(0, 10) || "Recent";
+          btn.innerHTML = `<span class="sd-ev-title">${escapeHtml(t.title)}</span><span class="sd-meta">${escapeHtml(t.source)} · ${escapeHtml(dt)}</span>`;
+          btn.addEventListener("click", () => {
+            hideSearchDropdown();
+            if (map && Number.isFinite(Number(t.lon)) && Number.isFinite(Number(t.lat))) {
+              map.flyTo({ center: [Number(t.lon), Number(t.lat)], zoom: Math.max(map.getZoom(), 3.6), duration: povAnimMs() });
+            }
+            selectThreat(t);
+          });
+          dd.appendChild(btn);
+        }
+      }
+
+      dd.hidden = false;
+      si.setAttribute("aria-expanded", "true");
+    }
+
+    function resetToInitialView() {
+      activePivot = null;
+      activeProfile = "ALL";
+      activeCategory = "ALL";
+      activeHours = "ALL";
+      activeFveyOnly = false;
+      activeSector = "ALL";
+      searchQuery = "";
+      activeKeywordFilter = "";
+      selectedId = null;
+      currentThreat = null;
+      if (incidentDialog.open) incidentDialog.close();
+      document.getElementById("pivotBanner").hidden = true;
+      hideSearchDropdown();
+      const kwBar = document.getElementById("keywordFilterBar");
+      const kwPill = document.getElementById("keywordFilterPill");
+      if (kwBar) kwBar.hidden = true;
+      if (kwPill) kwPill.innerHTML = "";
+      const catEl = document.getElementById("catFilter");
+      if (catEl) catEl.value = "ALL";
+      const dateEl = document.getElementById("dateFilter");
+      if (dateEl) dateEl.value = "ALL";
+      const searchEl = document.getElementById("searchInput");
+      if (searchEl) searchEl.value = "";
+      populateEntityQuickSelect("");
+      const qSel = document.getElementById("entity-quick-select");
+      if (qSel) qSel.value = "";
+      if (GEO_STATS && GEO_STATS.regions && GEO_STATS.regions.canada) {
+        activeAreaKey = "region:canada";
+        const areaSel = document.getElementById("areaSelect");
+        if (areaSel) areaSel.value = activeAreaKey;
+        renderAreaStats(activeAreaKey, false);
+      }
+      updateLinkArcs(null, [], "#38BDF8");
+      renderProfiles();
+      renderFveySectorBar();
+      refreshView(false);
+      if (map) {
+        map.flyTo({ center: [-95, 52], zoom: 2.3, duration: povAnimMs() });
+      }
+      scheduleMapResize();
+      const cnt = getFiltered().length;
+      const el = document.getElementById("liveAnnouncer");
+      if (el) el.textContent = `Filters cleared. Returned to initial view showing ${cnt} threats`;
+    }
+
+    function selectThreat(t) {
+      selectedId = t.id;
+      currentThreat = t;
+      const matches = (t.matched_profiles || []).length
+        ? `<span class="badge STACK">MATCH: ${escapeHtml(t.matched_profiles.join(", ").toUpperCase())}</span>`
+        : "";
+      const epss = typeof t.epss_prob === "number"
+        ? `<span class="badge" style="background:rgba(239,68,68,0.18);color:#fca5a5;">EPSS ${t.epss_prob}% (${t.epss_percentile}th pct)</span>`
+        : "";
+      const opsBadge = t.ops_state
+        ? `<span class="badge" style="background:rgba(16,185,129,0.16);color:#6ee7b7;border-color:rgba(52,211,153,0.4);">${escapeHtml(t.ops_state)}</span>`
+        : "";
+      const otBadge = isThreatOtIcs(t)
+        ? `<span class="badge OTICS">OT/ICS</span>`
+        : "";
+      const rwAbuseBadge = Array.isArray(t.ransomware_groups) && t.ransomware_groups.length
+        ? `<span class="badge CLAIMED">Abused by: ${escapeHtml(t.ransomware_groups.join(", "))}</span>`
+        : "";
+      document.getElementById("incBadges").innerHTML = `
+        <span class="tlp-badge tlp-clear">TLP:CLEAR</span>
+        <span class="badge ${escapeHtml(t.status)}">${escapeHtml(t.status)}</span>
+        <span class="badge ${escapeHtml(t.severity)}">${escapeHtml(t.severity)}</span>
+        <span class="badge">${escapeHtml(t.source)}</span>
+        ${otBadge}
+        ${opsBadge}
+        ${rwAbuseBadge}
+        ${epss}
+        ${matches}
+      `;
+      document.getElementById("incidentTitle").textContent = t.title || "";
+
+      const tacBox = document.getElementById("incAttackTactics");
+      if (tacBox) {
+        tacBox.innerHTML = "";
+        const tacs = Array.isArray(t.attack_tactics) ? t.attack_tactics : [];
+        tacBox.hidden = tacs.length === 0;
+        for (const tac of tacs) {
+          const sp = document.createElement("span");
+          sp.className = "badge ATTACK";
+          sp.textContent = `ATT&CK: ${tac}`;
+          tacBox.appendChild(sp);
+        }
+      }
+
+      const entBox = document.getElementById("incEntities");
+      entBox.innerHTML = "";
+      const ents = t.entities || {};
+      for (const b of ["tickers", "cves", "suppliers", "companies", "actors"]) {
+        for (const slug of (ents[b] || [])) {
+          const entry = (PIVOT_INDEX[b] || {})[slug];
+          const lbl = entry ? entry.label : slug;
+          const cnt = entry && entry.ids ? entry.ids.length : 1;
+          const chip = document.createElement("button");
+          chip.type = "button";
+          chip.className = `ent-chip ent-${b}`;
+          chip.textContent = `${ROLE_META[b].tag}: ${lbl}${cnt > 1 ? ` (${cnt})` : ""}`;
+          chip.addEventListener("click", () => activatePivot(b, slug));
+          entBox.appendChild(chip);
+        }
+      }
+      entBox.hidden = entBox.children.length === 0;
+
+      const regionBtn = t.country_code
+        ? `<button type="button" class="country-link" data-cc="${escapeHtml(t.country_code)}">${escapeHtml(t.country_name)}</button>`
+        : escapeHtml(t.country_name);
+      const delayHtml = typeof t.claim_delay_days === "number"
+        ? ` &bull; <b>Claim Delay:</b> ${t.claim_delay_days} day${t.claim_delay_days === 1 ? "" : "s"}`
+        : "";
+      document.getElementById("incMeta").innerHTML =
+        `<b>Affected:</b> ${escapeHtml(t.affected_label || t.vendor)} &bull; ` +
+        `<b>Region:</b> ${regionBtn} &bull; ` +
+        `<b>Date:</b> ${escapeHtml(t.published_at || "Recent")}${delayHtml}`;
+      const cLink = document.querySelector("#incMeta .country-link");
+      if (cLink) {
+        cLink.addEventListener("click", () => setAreaToCountry(cLink.dataset.cc));
+      }
+      document.getElementById("incSummary").textContent = t.summary || "No additional summary provided.";
+      document.getElementById("incAction").textContent = t.action || "";
+      document.getElementById("incLink").href = t.url || "#";
+
+      const connected = getConnectedThreats(t);
+      const linkedWrap = document.getElementById("incLinkedWrap");
+      const linkedList = document.getElementById("incLinkedList");
+      document.getElementById("incLinkedTitle").textContent = `Linked Across Feeds (${connected.length})`;
+      linkedList.innerHTML = "";
+      if (connected.length) {
+        for (const rel of connected) {
+          const li = document.createElement("li");
+          const rowBtn = document.createElement("button");
+          rowBtn.type = "button";
+          rowBtn.className = "linked-row";
+          rowBtn.innerHTML =
+            `<span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;"><span class="badge ${escapeHtml(rel.threat.status)}">${escapeHtml(rel.threat.source)}</span><span style="color:var(--accent);font-weight:700;">${escapeHtml(rel.shared[0])}</span></span>` +
+            `<span style="font-weight:600;color:#e2e8f0;">${escapeHtml(rel.threat.title)}</span>`;
+          rowBtn.addEventListener("click", () => selectThreat(rel.threat));
+          li.appendChild(rowBtn);
+          linkedList.appendChild(li);
+        }
+        linkedWrap.hidden = false;
+      } else {
+        linkedWrap.hidden = true;
+      }
+
+      const list = activePivot ? getPivotThreats() : getFiltered();
+      const idx = list.findIndex(x => x.id === t.id);
+      const posEl = document.getElementById("incPos");
+      const prevBtn = document.getElementById("btnPrevInc");
+      const nextBtn = document.getElementById("btnNextInc");
+      if (idx >= 0 && list.length > 0) {
+        posEl.textContent = `${idx + 1} / ${list.length}`;
+        prevBtn.disabled = list.length <= 1;
+        nextBtn.disabled = list.length <= 1;
+      } else {
+        posEl.textContent = "";
+        prevBtn.disabled = true;
+        nextBtn.disabled = true;
+      }
+
+      const reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (map) {
+        map.flyTo({
+          center: [Number(t.lon), Number(t.lat)],
+          zoom: Math.max(map.getZoom(), 3.6),
+          duration: reducedMotion ? 0 : 700,
+        });
+      }
+      if (!activePivot) {
+        updateLinkArcs(t, connected.map(c => c.threat), "#38BDF8");
+      }
+      document.querySelectorAll(".card").forEach(c => c.classList.toggle("selected", c.dataset.id === t.id));
+      if (!incidentDialog.open) {
+        incidentDialog.showModal();
+      }
+    }
+
+    function stepIncident(delta) {
+      const list = activePivot ? getPivotThreats() : getFiltered();
+      if (!list.length || !currentThreat) return;
+      const idx = list.findIndex(x => x.id === currentThreat.id);
+      const nextIdx = idx < 0 ? 0 : (idx + delta + list.length) % list.length;
+      selectThreat(list[nextIdx]);
+    }
+    document.getElementById("btnPrevInc").addEventListener("click", () => stepIncident(-1));
+    document.getElementById("btnNextInc").addEventListener("click", () => stepIncident(1));
+    document.getElementById("btnCopyInc").addEventListener("click", async e => {
+      if (!currentThreat) return;
+      await navigator.clipboard.writeText(formatBriefCard(1, currentThreat));
+      e.target.textContent = "Copied!";
+      setTimeout(() => { e.target.textContent = "Copy 1-Incident Brief"; }, 1500);
+    });
+
+    function renderFeed(list) {
+      const el = document.getElementById("feedList");
+      el.innerHTML = "";
+      for (const t of list.slice(0, 120)) {
+        const li = document.createElement("li");
+        const card = document.createElement("button");
+        card.type = "button";
+        const isMatch = (t.matched_profiles || []).length > 0;
+        const epssTag = typeof t.epss_prob === "number" ? `<span class="badge">EPSS ${t.epss_prob}%</span>` : "";
+        card.className = `card ${t.severity} ${isMatch ? "MATCHED" : ""} ${selectedId === t.id ? "selected" : ""}`;
+        card.dataset.id = t.id;
+        const otTag = isThreatOtIcs(t) ? `<span class="badge OTICS">OT/ICS</span>` : "";
+        card.innerHTML = `
+          <div class="badges">
+            <span class="badge ${escapeHtml(t.status)}">${escapeHtml(t.status)}</span>
+            <span class="badge ${escapeHtml(t.severity)}">${escapeHtml(t.severity)}</span>
+            ${otTag}
+            ${epssTag}
+            ${isMatch ? `<span class="badge STACK">STACK MATCH</span>` : ""}
+          </div>
+          <div class="card-title">${escapeHtml(t.title)}</div>
+          <div class="card-meta"><span>${escapeHtml(t.source)} &bull; ${escapeHtml(t.country_name)}</span><span>${escapeHtml((t.published_at || "").slice(0, 10))}</span></div>
+        `;
+        card.addEventListener("click", () => selectThreat(t));
+        li.appendChild(card);
+        el.appendChild(li);
+      }
+    }
+
+    let announceTimer = null;
+    function announceCount(count) {
+      clearTimeout(announceTimer);
+      announceTimer = setTimeout(() => {
+        if (document.querySelector("dialog[open]")) return;
+        const el = document.getElementById("liveAnnouncer");
+        if (el) el.textContent = `Showing ${count} threat${count === 1 ? "" : "s"}`;
+      }, 400);
+    }
+
+    function buildGeoJson(list) {
+      return {
+        type: "FeatureCollection",
+        features: (list || []).map(t => ({
+          type: "Feature",
+          geometry: { type: "Point", coordinates: [Number(t.lon), Number(t.lat)] },
+          properties: {
+            id: t.id,
+            title: t.title,
+            source: t.source,
+            status: t.status,
+            country_name: t.country_name,
+            severity: t.severity,
+            is_match: (t.matched_profiles || []).length > 0 ? 1 : 0,
+            dimmed: activePivot && !activePivot.ids.has(t.id) ? 1 : 0,
+            color: pinColor(t),
+          },
+        })),
+      };
+    }
+
+    function refreshView(shouldAnnounce = false) {
+      const filtered = getFiltered();
+      const pivotList = activePivot ? getPivotThreats() : null;
+      const feedItems = pivotList || filtered;
+      renderStats(feedItems);
+      renderFeed(feedItems);
+
+      let mapPoints = filtered;
+      if (pivotList) {
+        const seenIds = new Set(filtered.map(x => x.id));
+        mapPoints = [...filtered, ...pivotList.filter(x => !seenIds.has(x.id))];
+      }
+      if (map && mapReady && map.getSource("threats")) {
+        map.getSource("threats").setData(buildGeoJson(mapPoints));
+      }
+      if (activePivot && pivotList && pivotList.length > 1) {
+        updateLinkArcs(pivotList[0], pivotList.slice(1), activePivot.color);
+      } else if (incidentDialog.open && currentThreat) {
+        updateLinkArcs(currentThreat, getConnectedThreats(currentThreat).map(c => c.threat), "#38BDF8");
+      } else {
+        updateLinkArcs(null, [], "#38BDF8");
+      }
+      updateQuickChipStates();
+      if (shouldAnnounce) announceCount(feedItems.length);
+    }
+
+    function initGlobe() {
+      const container = document.getElementById("globeViz");
+      if (typeof maplibregl === "undefined") {
+        setTimeout(initGlobe, 150);
+        return;
+      }
+      map = new maplibregl.Map({
+        container: "globeViz",
+        center: [-95, 52],
+        zoom: 2.3,
+        maxZoom: 15,
+        attributionControl: { compact: true },
+        style: {
+          version: 8,
+          projection: { type: "globe" },
+          sources: {
+            "dark-base": {
+              type: "raster",
+              tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}"],
+              tileSize: 256,
+              maxzoom: 16,
+              attribution: "Esri, HERE, Garmin, OpenStreetMap",
+            },
+            "dark-ref": {
+              type: "raster",
+              tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}"],
+              tileSize: 256,
+              maxzoom: 16,
+            },
+            "sat-base": {
+              type: "raster",
+              tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],
+              tileSize: 256,
+              maxzoom: 18,
+              attribution: "Esri, Maxar, Earthstar Geographics",
+            },
+            "sat-ref": {
+              type: "raster",
+              tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}"],
+              tileSize: 256,
+              maxzoom: 16,
+            },
+            "osm-base": {
+              type: "raster",
+              tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+              tileSize: 256,
+              maxzoom: 19,
+              attribution: "OpenStreetMap contributors",
+            },
+          },
+          layers: [
+            { id: "dark-base", type: "raster", source: "dark-base", layout: { visibility: "none" } },
+            { id: "dark-ref", type: "raster", source: "dark-ref", layout: { visibility: "none" } },
+            { id: "sat-base", type: "raster", source: "sat-base", layout: { visibility: "visible" } },
+            { id: "sat-ref", type: "raster", source: "sat-ref", layout: { visibility: "visible" } },
+            { id: "osm-base", type: "raster", source: "osm-base", layout: { visibility: "none" } },
+          ],
+        },
+      });
+
+      hoverPopup = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 10 });
+
+      map.on("load", () => {
+        mapReady = true;
+        if (typeof map.setProjection === "function") {
+          map.setProjection({ type: "globe" });
+        }
+        map.addSource("threat-links", {
+          type: "geojson",
+          data: { type: "FeatureCollection", features: [] },
+        });
+        map.addLayer({
+          id: "threat-link-arcs",
+          type: "line",
+          source: "threat-links",
+          paint: {
+            "line-color": ["get", "color"],
+            "line-width": 2.2,
+            "line-opacity": 0.85,
+            "line-dasharray": [2, 1.5],
+          },
+        });
+        map.addSource("threats", {
+          type: "geojson",
+          data: buildGeoJson(getFiltered()),
+        });
+        map.addLayer({
+          id: "threat-halo",
+          type: "circle",
+          source: "threats",
+          paint: {
+            "circle-radius": ["case", ["==", ["get", "is_match"], 1], 14, 10],
+            "circle-color": ["get", "color"],
+            "circle-opacity": ["case", ["==", ["get", "dimmed"], 1], 0.04, 0.28],
+            "circle-blur": 0.4,
+          },
+        });
+        map.addLayer({
+          id: "threat-points",
+          type: "circle",
+          source: "threats",
+          paint: {
+            "circle-radius": ["case", ["==", ["get", "severity"], "CRITICAL"], 7.5, 6],
+            "circle-color": ["get", "color"],
+            "circle-opacity": ["case", ["==", ["get", "dimmed"], 1], 0.16, 0.96],
+            "circle-stroke-width": 1.6,
+            "circle-stroke-color": "#ffffff",
+            "circle-stroke-opacity": ["case", ["==", ["get", "dimmed"], 1], 0.18, 1.0],
+          },
+        });
+
+        map.on("mouseenter", "threat-points", e => {
+          map.getCanvas().style.cursor = "pointer";
+          const f = e.features && e.features[0];
+          if (!f) return;
+          const p = f.properties;
+          hoverPopup
+            .setLngLat(f.geometry.coordinates)
+            .setHTML(`<b>${escapeHtml(p.title)}</b><br/>${escapeHtml(p.source)} &bull; ${escapeHtml(p.status)} &bull; ${escapeHtml(p.country_name)}`)
+            .addTo(map);
+        });
+        map.on("mouseleave", "threat-points", () => {
+          map.getCanvas().style.cursor = "";
+          hoverPopup.remove();
+        });
+        map.on("click", "threat-points", e => {
+          const f = e.features && e.features[0];
+          if (!f) return;
+          const t = (DATA.threats || []).find(x => x.id === f.properties.id);
+          if (t) selectThreat(t);
+        });
+        refreshView();
+      });
+
+      const resizeGlobe = () => { if (map) map.resize(); };
+      if ("ResizeObserver" in window) {
+        new ResizeObserver(resizeGlobe).observe(container);
+      }
+      window.addEventListener("resize", resizeGlobe);
+      refreshView();
+    }
+
+    document.getElementById("catFilter").addEventListener("change", e => {
+      activeCategory = e.target.value;
+      refreshView(true);
+    });
+    document.getElementById("dateFilter").addEventListener("change", e => {
+      activeHours = e.target.value;
+      refreshView(true);
+    });
+    const searchInputEl = document.getElementById("searchInput");
+    searchInputEl.addEventListener("input", e => {
+      searchQuery = e.target.value;
+      populateEntityQuickSelect(searchQuery);
+      renderSearchDropdown(searchQuery);
+    });
+    searchInputEl.addEventListener("focus", e => {
+      if (e.target.value.trim()) renderSearchDropdown(e.target.value);
+    });
+    searchInputEl.addEventListener("keydown", e => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        applyKeywordFilter(e.target.value);
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        clearKeywordFilter();
+      }
+    });
+    document.addEventListener("click", e => {
+      const wrap = document.getElementById("searchWrap");
+      if (wrap && !wrap.contains(e.target)) hideSearchDropdown();
+    });
+    function povAnimMs() {
+      return (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) ? 0 : 800;
+    }
+    document.querySelectorAll("[data-bm]").forEach(b => b.addEventListener("click", () => {
+      const bm = b.dataset.bm;
+      document.querySelectorAll("[data-bm]").forEach(btn => {
+        const act = btn.dataset.bm === bm;
+        btn.classList.toggle("active", act);
+        btn.setAttribute("aria-pressed", String(act));
+      });
+      if (!map || !mapReady) return;
+      const vis = (id, show) => {
+        if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", show ? "visible" : "none");
+      };
+      vis("dark-base", bm === "dark");
+      vis("dark-ref", bm === "dark");
+      vis("sat-base", bm === "sat");
+      vis("sat-ref", bm === "sat");
+      vis("osm-base", bm === "osm");
+    }));
+    document.getElementById("btnProj").addEventListener("click", e => {
+      isGlobe = !isGlobe;
+      e.target.classList.toggle("active", isGlobe);
+      e.target.setAttribute("aria-pressed", String(isGlobe));
+      e.target.textContent = isGlobe ? "3D Globe" : "2D Map";
+      if (map && typeof map.setProjection === "function") {
+        map.setProjection({ type: isGlobe ? "globe" : "mercator" });
+      }
+    });
+    document.querySelectorAll("[data-pov]").forEach(b => b.addEventListener("click", () => {
+      if (!map) return;
+      const povs = {
+        ca: { center: [-96, 54], zoom: 3.1 },
+        global: { center: [-20, 25], zoom: 1.4 },
+        na: { center: [-98, 42], zoom: 2.8 },
+        eu: { center: [10, 50], zoom: 3.3 },
+        apac: { center: [115, 25], zoom: 2.6 },
+      };
+      map.flyTo({ ...povs[b.dataset.pov], duration: povAnimMs() });
+      const areaMap = {
+        ca: "region:canada",
+        global: "region:global",
+        na: "region:north_america",
+        eu: "region:europe",
+        apac: "region:asia_pacific",
+      };
+      if (GEO_STATS && areaMap[b.dataset.pov]) {
+        activeAreaKey = areaMap[b.dataset.pov];
+        document.getElementById("areaSelect").value = activeAreaKey;
+        renderAreaStats(activeAreaKey, true);
+      }
+    }));
+    document.getElementById("btnZoomIn").addEventListener("click", () => {
+      if (map) map.zoomIn({ duration: povAnimMs() / 2 });
+    });
+    document.getElementById("btnZoomOut").addEventListener("click", () => {
+      if (map) map.zoomOut({ duration: povAnimMs() / 2 });
+    });
+    document.getElementById("btnPanLeft").addEventListener("click", () => {
+      if (map) map.panBy([-160, 0], { duration: povAnimMs() / 2 });
+    });
+    document.getElementById("btnPanRight").addEventListener("click", () => {
+      if (map) map.panBy([160, 0], { duration: povAnimMs() / 2 });
+    });
+    document.getElementById("btnPivotFit").addEventListener("click", () => {
+      fitMapToThreats(getPivotThreats());
+    });
+    document.getElementById("btnPivotCopy").addEventListener("click", async e => {
+      if (!activePivot) return;
+      const linked = getPivotThreats();
+      const lines = [
+        `GLOBAL CYBER WATCHTOWER — PIVOT BRIEF (${activePivot.label.toUpperCase()})`,
+        `Linked Threats: ${linked.length} | Generated: ${(DATA.generated_at_utc || "").slice(0, 16).replace("T", " ")} UTC`,
+        `====================================================================`,
+        "",
+      ];
+      linked.forEach((t, i) => { lines.push(formatBriefCard(i + 1, t), ""); });
+      await navigator.clipboard.writeText(lines.join("\n"));
+      e.target.textContent = "Copied!";
+      setTimeout(() => { e.target.textContent = "Copy Linked Brief"; }, 1500);
+    });
+    document.getElementById("btnPivotClear").addEventListener("click", clearPivot);
+
+    function setAreaToCountry(cc) {
+      if (!GEO_STATS || !cc) return;
+      const code = String(cc).trim().toUpperCase();
+      const targetKey = GEO_STATS.countries && GEO_STATS.countries[code] ? `country:${code}` : null;
+      if (!targetKey) return;
+      activeAreaKey = targetKey;
+      const strip = document.getElementById("areaStatsStrip");
+      const tog = document.getElementById("btnAreaToggle");
+      strip.hidden = false;
+      tog.classList.add("active");
+      tog.setAttribute("aria-expanded", "true");
+      document.getElementById("areaSelect").value = activeAreaKey;
+      if (incidentDialog.open) incidentDialog.close();
+      renderAreaStats(activeAreaKey, true);
+      scheduleMapResize();
+    }
+
+    function populateAreaSelect() {
+      const sel = document.getElementById("areaSelect");
+      const strip = document.getElementById("areaStatsStrip");
+      const tog = document.getElementById("btnAreaToggle");
+      if (!GEO_STATS || !GEO_STATS.regions) {
+        strip.hidden = true;
+        tog.hidden = true;
+        return;
+      }
+      const regOrder = ["canada", "global", "north_america", "europe", "asia_pacific"];
+      const regOpts = regOrder
+        .filter(r => GEO_STATS.regions[r])
+        .map(r => `<option value="region:${r}">${escapeHtml(GEO_STATS.regions[r].label)}</option>`)
+        .join("");
+      const countries = Object.entries(GEO_STATS.countries || {})
+        .sort((a, b) => (b[1].targeted + b[1].advisories) - (a[1].targeted + a[1].advisories));
+      const cOpts = countries
+        .map(([cc, info]) => `<option value="country:${escapeHtml(cc)}">${escapeHtml(info.label)} (${info.targeted + info.advisories})</option>`)
+        .join("");
+      sel.innerHTML = `<optgroup label="Regions">${regOpts}</optgroup><optgroup label="Countries">${cOpts}</optgroup>`;
+      sel.value = activeAreaKey;
+      if (window.innerHeight < 820 || window.innerWidth <= 1440) {
+        strip.hidden = true;
+        tog.classList.remove("active");
+        tog.setAttribute("aria-expanded", "false");
+      }
+    }
+
+    function renderAreaStats(areaKey, shouldAnnounce = false) {
+      if (!GEO_STATS) return;
+      const [kind, id] = String(areaKey || "region:canada").split(":");
+      const st = kind === "country" ? (GEO_STATS.countries || {})[id] : (GEO_STATS.regions || {})[id];
+      if (!st) return;
+
+      document.getElementById("areaSplitCounts").innerHTML =
+        `<span><b style="color:#fbbf24">${st.targeted}</b> Targeted</span>` +
+        `<span><b style="color:#38bdf8">${st.advisories}</b> Advisories</span>`;
+
+      const deltaBadge = document.getElementById("areaDeltaBadge");
+      const d = st.delta_7d_pct;
+      if (d === null || d === undefined || d === 0) {
+        deltaBadge.className = "delta-badge";
+        deltaBadge.textContent = "→ Steady";
+      } else if (d > 0) {
+        deltaBadge.className = "delta-badge up";
+        deltaBadge.textContent = `▲ +${d}% 7d`;
+      } else {
+        deltaBadge.className = "delta-badge down";
+        deltaBadge.textContent = `▼ ${d}% 7d`;
+      }
+
+      const trend = Array.isArray(st.trend_30d) ? st.trend_30d : [];
+      const maxVal = Math.max(1, ...trend);
+      const total30 = trend.reduce((a, b) => a + b, 0);
+      let peakIdx = 0;
+      trend.forEach((v, i) => { if (v > trend[peakIdx]) peakIdx = i; });
+      const peakDate = (GEO_STATS.dates && GEO_STATS.dates[peakIdx]) ? GEO_STATS.dates[peakIdx] : "recent day";
+      const coords = trend.map((v, i) => {
+        const x = (2 + (i / Math.max(1, trend.length - 1)) * 176).toFixed(1);
+        const y = (38 - (v / maxVal) * 32).toFixed(1);
+        return `${x},${y}`;
+      });
+      const polyPts = coords.join(" ");
+      const fillPts = `2,39 ${polyPts} 178,39`;
+      const deltaTxt = d === null || d === undefined ? "no prior baseline" : `${d > 0 ? "+" : ""}${d}% over 7 days`;
+      document.getElementById("areaSparkWrap").innerHTML = `
+        <svg role="img" aria-labelledby="sparkTitle sparkDesc" viewBox="0 0 180 42" width="180" height="42" style="width:100%;max-width:210px;height:42px;display:block;">
+          <title id="sparkTitle">${escapeHtml(st.label)} 30-day threat trend</title>
+          <desc id="sparkDesc">Total ${total30} threats over 30 days, peak ${trend[peakIdx] || 0} on ${escapeHtml(peakDate)}, trend ${deltaTxt}.</desc>
+          <polygon points="${fillPts}" fill="rgba(56, 189, 248, 0.16)"></polygon>
+          <polyline points="${polyPts}" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></polyline>
+        </svg>
+      `;
+
+      const catBox = document.getElementById("areaCatPills");
+      catBox.innerHTML = "";
+      const cats = Object.entries(st.by_category || {}).sort((a, b) => b[1] - a[1]);
+      for (const [cat, cnt] of cats) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "cat-pill";
+        btn.textContent = `${cat}: ${cnt}`;
+        btn.addEventListener("click", () => {
+          document.getElementById("catFilter").value = cat;
+          activeCategory = cat;
+          refreshView(true);
+        });
+        catBox.appendChild(btn);
+      }
+
+      const entBox = document.getElementById("areaTopEnts");
+      entBox.innerHTML = "";
+      const topEnts = (st.top_entities || []).slice(0, 3);
+      if (!topEnts.length) {
+        entBox.innerHTML = `<span class="area-hint">No linked entities in window</span>`;
+      } else {
+        for (const e of topEnts) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = `ent-chip ent-${escapeHtml(e.type)}`;
+          btn.style.minBlockSize = "28px";
+          btn.style.padding = "2px 8px";
+          btn.style.fontSize = "11.5px";
+          btn.textContent = `${e.label} (${e.count})`;
+          btn.addEventListener("click", () => activatePivot(e.type, e.slug));
+          entBox.appendChild(btn);
+        }
+      }
+
+      updateQuickChipStates();
+      if (shouldAnnounce && !document.querySelector("dialog[open]")) {
+        const el = document.getElementById("liveAnnouncer");
+        if (el) el.textContent = `Area stats updated for ${st.label}: ${st.targeted} targeted, ${st.advisories} advisories`;
+      }
+    }
+
+    document.getElementById("btnAreaToggle").addEventListener("click", e => {
+      const strip = document.getElementById("areaStatsStrip");
+      const hide = !strip.hidden;
+      strip.hidden = hide;
+      e.target.classList.toggle("active", !hide);
+      e.target.setAttribute("aria-expanded", String(!hide));
+      scheduleMapResize();
+    });
+    document.getElementById("areaSelect").addEventListener("change", e => {
+      activeAreaKey = e.target.value;
+      renderAreaStats(activeAreaKey, true);
+    });
+
+    function isCanadianThreat(t) {
+      if (!t) return false;
+      if (String(t.country_code || "").toUpperCase() === "CA" || t.category === "CCCS") return true;
+      return (t.matched_profiles || []).some(p => String(p).startsWith("ca_"));
+    }
+
+    let QUICK_DATA = {
+      directEquities: [],
+      directEquityIds: new Set(),
+      vendorAdvisories: [],
+      vendorAdvisoryIds: new Set(),
+      caCompanies: [],
+      caCompanyIds: new Set(),
+      suppliers: [],
+    };
+    function _mapEquityRows(sigList, targetIdSet) {
+      const out = [];
+      for (const sig of (sigList || [])) {
+        const tk = String(sig.ticker || "").toUpperCase();
+        const pivotIds = (PIVOT_INDEX.tickers?.[tk]?.ids || []).filter(id => THREAT_BY_ID.has(id));
+        const sigIds = (sig.cited_threat_ids || []).filter(id => THREAT_BY_ID.has(id));
+        const mergedIds = sigIds.length ? sigIds : pivotIds;
+        if (!tk || !mergedIds.length) continue;
+        mergedIds.forEach(id => targetIdSet.add(id));
+        const ops = String(sig.current_ops_state || "LEAK_ONLY");
+        const dayN = Number(sig.days_active || 1);
+        const badgeLabel = `$${tk} · ${ops} (Day ${dayN})`;
+        out.push({
+          slug: tk.toLowerCase(),
+          ticker: tk,
+          company_name: sig.company_name || tk,
+          ops_state: ops,
+          days_active: dayN,
+          exposure_type: sig.exposure_type || "DIRECT_VICTIM",
+          badgeLabel,
+          label: `${badgeLabel} — ${sig.company_name || tk}`,
+          count: mergedIds.length,
+          idSet: new Set(mergedIds),
+        });
+      }
+      return out;
+    }
+
+    function recomputeQuickData() {
+      const directEquityIds = new Set();
+      const vendorAdvisoryIds = new Set();
+      const msObj = DATA.market_signals && !Array.isArray(DATA.market_signals) ? DATA.market_signals : null;
+      const rawDirect = Array.isArray(DATA.direct_victims)
+        ? DATA.direct_victims
+        : (msObj && Array.isArray(msObj.direct_victims) ? msObj.direct_victims : (Array.isArray(DATA.market_signals) ? DATA.market_signals : []));
+      const rawVendor = Array.isArray(DATA.vendor_advisories)
+        ? DATA.vendor_advisories
+        : (msObj && Array.isArray(msObj.vendor_advisories) ? msObj.vendor_advisories : []);
+      const directEquities = _mapEquityRows(rawDirect, directEquityIds);
+      const vendorAdvisories = _mapEquityRows(rawVendor, vendorAdvisoryIds);
+
+      const caCompanies = [];
+      const caCompanyIds = new Set();
+      for (const [slug, entry] of Object.entries(PIVOT_INDEX.companies || {})) {
+        const ids = Array.isArray(entry.ids) ? entry.ids : [];
+        if (ids.some(id => isCanadianThreat(THREAT_BY_ID.get(id)))) {
+          caCompanies.push({ slug, label: entry.label || slug, count: ids.length });
+          ids.forEach(id => caCompanyIds.add(id));
+        }
+      }
+      caCompanies.sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+
+      const suppliers = [];
+      for (const [slug, entry] of Object.entries(PIVOT_INDEX.suppliers || {})) {
+        const ids = Array.isArray(entry.ids) ? entry.ids : [];
+        if (!ids.length) continue;
+        const hasCA = ids.some(id => isCanadianThreat(THREAT_BY_ID.get(id)));
+        suppliers.push({ slug, label: entry.label || slug, count: ids.length, hasCA });
+      }
+      suppliers.sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+      QUICK_DATA = {
+        directEquities,
+        directEquityIds,
+        vendorAdvisories,
+        vendorAdvisoryIds,
+        caCompanies,
+        caCompanyIds,
+        suppliers,
+      };
+    }
+
+    function populateEntityQuickSelect(filterText = "") {
+      const sel = document.getElementById("entity-quick-select");
+      if (!sel) return;
+      const q = String(filterText || "").trim().toLowerCase();
+      const matchFn = item => !q || item.label.toLowerCase().includes(q) || item.slug.includes(q);
+      const eqList = QUICK_DATA.directEquities.filter(matchFn);
+      const vaList = QUICK_DATA.vendorAdvisories.filter(matchFn);
+      const caList = QUICK_DATA.caCompanies.filter(matchFn);
+      const supList = QUICK_DATA.suppliers.filter(matchFn);
+
+      const eqOpts = eqList.length
+        ? eqList.map(eq => `<option value="tickers:${escapeHtml(eq.ticker)}">${escapeHtml(eq.badgeLabel)} — ${escapeHtml(eq.company_name)} (${eq.count})</option>`).join("")
+        : `<option value="" disabled>None active in current snapshot</option>`;
+      const vaOpts = vaList.length
+        ? vaList.map(va => `<option value="tickers:${escapeHtml(va.ticker)}">${escapeHtml(va.badgeLabel)} — ${escapeHtml(va.company_name)} (${va.count})</option>`).join("")
+        : `<option value="" disabled>No vendor KEVs matched</option>`;
+      const caOpts = caList.length
+        ? caList.map(c => `<option value="companies:${escapeHtml(c.slug)}">${escapeHtml(c.label)} (${c.count})</option>`).join("")
+        : `<option value="" disabled>None in current snapshot</option>`;
+      const supOpts = supList.length
+        ? supList.map(s => `<option value="suppliers:${escapeHtml(s.slug)}">${escapeHtml(s.label)}${s.hasCA ? " · CA" : ""} (${s.count})</option>`).join("")
+        : `<option value="" disabled>No matching suppliers</option>`;
+
+      sel.innerHTML =
+        `<option value="">Equities, Companies &amp; Suppliers</option>` +
+        `<optgroup label="Traded Equities — Direct Impact ($TICKER) (${eqList.length})">${eqOpts}</optgroup>` +
+        `<optgroup label="Tech Vendor KEV Advisories ($TICKER) (${vaList.length})">${vaOpts}</optgroup>` +
+        `<optgroup label="Canadian Companies Affected (${caList.length})">${caOpts}</optgroup>` +
+        `<optgroup label="Suppliers &amp; Vendors (${supList.length})">${supOpts}</optgroup>`;
+
+      if (activePivot && (activePivot.bucket === "companies" || activePivot.bucket === "suppliers" || activePivot.bucket === "tickers")) {
+        const want = `${activePivot.bucket}:${activePivot.slug}`;
+        if (Array.from(sel.options).some(o => o.value === want)) sel.value = want;
+      }
+    }
+
+    function renderQuickChips() {
+      const bar = document.getElementById("quickChipsBar");
+      if (!bar) return;
+      const topSups = QUICK_DATA.suppliers.slice(0, 4);
+      if (!QUICK_DATA.directEquities.length && !QUICK_DATA.caCompanies.length && !topSups.length) {
+        bar.hidden = true;
+        return;
+      }
+      bar.hidden = false;
+      bar.innerHTML = `<span class="quick-chips-label">Quick Pick:</span>`;
+      if (QUICK_DATA.directEquities.length > 0) {
+        const eqAllBtn = document.createElement("button");
+        eqAllBtn.type = "button";
+        eqAllBtn.className = "ent-chip ent-tickers";
+        eqAllBtn.dataset.quickKey = "tickers:_eq_all";
+        eqAllBtn.setAttribute("aria-pressed", "false");
+        eqAllBtn.style.minBlockSize = "28px";
+        eqAllBtn.style.padding = "2px 10px";
+        eqAllBtn.textContent = `Traded Equities (${QUICK_DATA.directEquities.length})`;
+        eqAllBtn.addEventListener("click", () => {
+          if (activePivot && activePivot.bucket === "tickers" && activePivot.slug === "_eq_all") {
+            clearPivot();
+          } else {
+            activatePivot("tickers", "_eq_all", {
+              label: "Traded Equities — Direct Impact ($TICKER)",
+              ids: QUICK_DATA.directEquityIds,
+              color: "#34D399",
+            });
+          }
+        });
+        bar.appendChild(eqAllBtn);
+
+        for (const eq of QUICK_DATA.directEquities.slice(0, 2)) {
+          const eqBtn = document.createElement("button");
+          eqBtn.type = "button";
+          eqBtn.className = "ent-chip ent-tickers";
+          eqBtn.dataset.quickKey = `tickers:${eq.ticker}`;
+          eqBtn.setAttribute("aria-pressed", "false");
+          eqBtn.style.minBlockSize = "28px";
+          eqBtn.style.padding = "2px 10px";
+          eqBtn.textContent = eq.badgeLabel;
+          eqBtn.addEventListener("click", () => {
+            if (activePivot && activePivot.bucket === "tickers" && activePivot.slug === eq.ticker) {
+              clearPivot();
+            } else {
+              activatePivot("tickers", eq.ticker, {
+                label: `${eq.badgeLabel} (${eq.company_name})`,
+                ids: eq.idSet,
+                color: "#34D399",
+              });
+            }
+          });
+          bar.appendChild(eqBtn);
+        }
+      }
+      if (QUICK_DATA.caCompanies.length > 0) {
+        const caBtn = document.createElement("button");
+        caBtn.type = "button";
+        caBtn.className = "ent-chip ent-companies";
+        caBtn.dataset.quickKey = "companies:_ca_all";
+        caBtn.setAttribute("aria-pressed", "false");
+        caBtn.style.minBlockSize = "28px";
+        caBtn.style.padding = "2px 10px";
+        caBtn.textContent = `CA Companies (${QUICK_DATA.caCompanies.length})`;
+        caBtn.addEventListener("click", () => {
+          if (activePivot && activePivot.bucket === "companies" && activePivot.slug === "_ca_all") {
+            clearPivot();
+          } else {
+            activatePivot("companies", "_ca_all", {
+              label: "Canadian Companies Affected",
+              ids: QUICK_DATA.caCompanyIds,
+              color: "#F87171",
+            });
+          }
+        });
+        bar.appendChild(caBtn);
+      }
+      for (const s of topSups) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "ent-chip ent-suppliers";
+        btn.dataset.quickKey = `suppliers:${s.slug}`;
+        btn.setAttribute("aria-pressed", "false");
+        btn.style.minBlockSize = "28px";
+        btn.style.padding = "2px 10px";
+        btn.textContent = `${s.label} (${s.count})`;
+        btn.addEventListener("click", () => {
+          if (activePivot && activePivot.bucket === "suppliers" && activePivot.slug === s.slug) {
+            clearPivot();
+          } else {
+            activatePivot("suppliers", s.slug);
+          }
+        });
+        bar.appendChild(btn);
+      }
+      const resetBtn = document.createElement("button");
+      resetBtn.type = "button";
+      resetBtn.id = "btnResetView";
+      resetBtn.className = "quick-reset-btn";
+      resetBtn.textContent = "Reset View";
+      resetBtn.addEventListener("click", resetToInitialView);
+      bar.appendChild(resetBtn);
+      updateQuickChipStates();
+      const mrCntEl = document.getElementById("mrTriggerCount");
+      if (mrCntEl) mrCntEl.textContent = String(QUICK_DATA.directEquities.length);
+    }
+
+    const marketReportDialog = document.getElementById("marketReportDialog");
+    function opsBadgeMeta(st) {
+      if (st === "OPS_FREEZE") return { label: "OPS FREEZE", cls: "mr-st-freeze" };
+      if (st === "RESTORED") return { label: "RESTORED", cls: "mr-st-restored" };
+      if (st === "OFFICIAL_DISCLOSURE") return { label: "FILING UNDER REVIEW", cls: "mr-st-review" };
+      return { label: "DATA LEAK — OPS NORMAL", cls: "mr-st-leak" };
+    }
+
+    function getMarketReportPayloads() {
+      const msObj = DATA.market_signals && !Array.isArray(DATA.market_signals) ? DATA.market_signals : {};
+      const direct = Array.isArray(DATA.direct_victims) ? DATA.direct_victims : (Array.isArray(msObj.direct_victims) ? msObj.direct_victims : []);
+      const vendors = Array.isArray(DATA.vendor_advisories) ? DATA.vendor_advisories : (Array.isArray(msObj.vendor_advisories) ? msObj.vendor_advisories : []);
+      const univ = Number(DATA.universe_size || msObj.universe_size || 1123);
+      return { direct, vendors, univ };
+    }
+
+    function renderMarketReportModal() {
+      const { direct, vendors, univ } = getMarketReportPayloads();
+      const freezeCnt = direct.filter(x => x.current_ops_state === "OPS_FREEZE").length;
+      const warnCnt = direct.filter(x => Boolean(x.earnings_warning)).length;
+      const leakCnt = direct.filter(x => x.current_ops_state === "LEAK_ONLY").length;
+
+      document.getElementById("mrSummaryStrip").innerHTML = `
+        <div class="mr-stat-box"><div class="mr-stat-k">Universe Monitored</div><div class="mr-stat-v">${univ.toLocaleString()}</div></div>
+        <div class="mr-stat-box"><div class="mr-stat-k">Active Ops Freezes</div><div class="mr-stat-v" style="color:#f87171;">${freezeCnt}</div></div>
+        <div class="mr-stat-box"><div class="mr-stat-k">Earnings Warnings</div><div class="mr-stat-v" style="color:#fb923c;">${warnCnt}</div></div>
+        <div class="mr-stat-box"><div class="mr-stat-k">Data-Only Disclosures</div><div class="mr-stat-v" style="color:#93c5fd;">${leakCnt}</div></div>
+      `;
+
+      const cardsWrap = document.getElementById("mrDirectCards");
+      cardsWrap.innerHTML = "";
+      if (!direct.length) {
+        cardsWrap.innerHTML = `<div class="mr-card" style="color:var(--muted);">No direct corporate operational incidents or cyber disclosures in the last 14 days across ${univ.toLocaleString()} tracked equities.</div>`;
+      } else {
+        for (const sig of direct) {
+          const card = document.createElement("article");
+          card.className = "mr-card";
+          const stMeta = opsBadgeMeta(sig.current_ops_state);
+          const incStart = sig.incident_start || sig.first_seen || "N/A";
+          const discAt = sig.disclosed_at || incStart;
+          const earnBadge = sig.earnings_warning ? `<span class="mr-st-badge mr-st-earn">EARNINGS IMPACT FLAGGED</span>` : "";
+          const safeBadge = sig.funds_safe_confirmed ? `<span class="mr-st-badge mr-st-safe">CUSTOMER ASSETS SAFE</span>` : "";
+          const srcUrl = sig.source_url || (THREAT_BY_ID.get((sig.cited_threat_ids || [])[0])?.url) || "";
+          const srcHtml = srcUrl ? `<a class="inc-link" href="${escapeHtml(srcUrl)}" target="_blank" rel="noopener noreferrer">Primary Source &rarr;</a>` : "";
+
+          card.innerHTML = `
+            <div class="mr-card-head">
+              <div class="mr-ticker-grp">
+                <span class="mr-ticker">$${escapeHtml(sig.ticker)}</span>
+                <span class="mr-cname">${escapeHtml(sig.company_name)}</span>
+                <span class="mr-idx-badge">${escapeHtml(sig.index_name || "US")}</span>
+              </div>
+              <div class="mr-badges">
+                <span class="mr-st-badge ${stMeta.cls}">${stMeta.label}</span>
+                ${earnBadge}
+                ${safeBadge}
+              </div>
+            </div>
+            <div class="mr-timeline"><strong>Detected:</strong> ${escapeHtml(incStart)} (Day ${Number(sig.days_active || 1)}) &bull; <strong>Disclosed:</strong> ${escapeHtml(discAt)} (Day ${Number(sig.days_disclosed || sig.days_active || 1)})</div>
+            <div class="mr-summary">${escapeHtml(sig.summary || sig.headline || "")}</div>
+            <div class="mr-card-actions">
+              <button type="button" class="primary mr-fly-btn">Fly to Pin</button>
+              ${srcHtml}
+            </div>
+          `;
+          card.querySelector(".mr-fly-btn").addEventListener("click", () => {
+            if (marketReportDialog.open) marketReportDialog.close();
+            const eq = QUICK_DATA.directEquities.find(x => x.ticker === sig.ticker);
+            if (eq) {
+              activatePivot("tickers", eq.ticker, { label: `${eq.badgeLabel} (${eq.company_name})`, ids: eq.idSet, color: "#34D399" });
+            } else {
+              const firstId = (sig.cited_threat_ids || []).find(id => THREAT_BY_ID.has(id));
+              if (firstId) jumpToThreatById(firstId);
+            }
+          });
+          cardsWrap.appendChild(card);
+        }
+      }
+
+      document.getElementById("mrVendorSummary").textContent = `Tech Vendor KEV Patch Advisories (${vendors.length})`;
+      const vList = document.getElementById("mrVendorList");
+      vList.innerHTML = "";
+      for (const v of vendors) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "ent-chip ent-suppliers";
+        btn.style.minBlockSize = "28px";
+        btn.style.padding = "2px 10px";
+        btn.textContent = `$${v.ticker} (${(v.cited_threat_ids || []).length})`;
+        btn.addEventListener("click", () => {
+          if (marketReportDialog.open) marketReportDialog.close();
+          const va = QUICK_DATA.vendorAdvisories.find(x => x.ticker === v.ticker);
+          if (va) activatePivot("tickers", va.ticker, { label: `${va.badgeLabel} (${va.company_name})`, ids: va.idSet, color: "#F59E0B" });
+        });
+        vList.appendChild(btn);
+      }
+    }
+
+    document.getElementById("btnMarketReport").addEventListener("click", () => {
+      renderMarketReportModal();
+      if (!marketReportDialog.open) marketReportDialog.showModal();
+    });
+
+    document.getElementById("btnCopyMarketReport").addEventListener("click", async e => {
+      const btn = e.currentTarget || document.getElementById("btnCopyMarketReport");
+      const { direct, vendors, univ } = getMarketReportPayloads();
+      const lines = [
+        `GLOBAL CYBER WATCHTOWER — MARKET IMPACT REPORT`,
+        `Generated: ${(DATA.generated_at_utc || "").slice(0, 16).replace("T", " ")} UTC | Monitored Universe: ${univ.toLocaleString()} (SP500 + SP400 + TSX)`,
+        `Direct Impact Equities: ${direct.length} | Tech Vendor KEV Advisories: ${vendors.length}`,
+        `====================================================================`,
+      ];
+      if (!direct.length) {
+        lines.push("No direct corporate operational incidents or disclosures in the last 14 days.");
+      } else {
+        direct.forEach((sig, i) => {
+          const stMeta = opsBadgeMeta(sig.current_ops_state);
+          const srcUrl = sig.source_url || (THREAT_BY_ID.get((sig.cited_threat_ids || [])[0])?.url) || "";
+          lines.push(
+            `${i + 1}. $${sig.ticker} (${sig.company_name} · ${sig.index_name}) — ${stMeta.label}${sig.earnings_warning ? " [EARNINGS IMPACT FLAGGED]" : ""}`,
+            `   Timeline: Detected ${sig.incident_start || sig.first_seen} (Day ${sig.days_active}) | Disclosed ${sig.disclosed_at || sig.first_seen} (Day ${sig.days_disclosed || sig.days_active})`,
+            `   Summary:  ${sig.summary || sig.headline}`,
+            `   Source:   ${srcUrl}`,
+            ""
+          );
+        });
+      }
+      lines.push("--------------------------------------------------------------------");
+      lines.push("Created by MWO Pierre Rouleau · Public OSINT Cyber-Operational Intelligence Only — Not Financial or Investment Advice.");
+      try {
+        await navigator.clipboard.writeText(lines.join("\n"));
+      } catch {}
+      if (btn) {
+        btn.textContent = "Copied!";
+        setTimeout(() => { btn.textContent = "Copy Shareable Report"; }, 1600);
+      }
+    });
+
+    document.getElementById("entity-quick-select").addEventListener("change", e => {
+      const val = e.target.value;
+      if (!val) {
+        clearPivot();
+        return;
+      }
+      const idx = val.indexOf(":");
+      if (idx > 0) {
+        const b = val.slice(0, idx);
+        const s = val.slice(idx + 1);
+        if (b === "tickers") {
+          const eq = QUICK_DATA.directEquities.find(x => x.ticker === s) || QUICK_DATA.vendorAdvisories.find(x => x.ticker === s);
+          if (eq) {
+            activatePivot("tickers", eq.ticker, {
+              label: `${eq.badgeLabel} (${eq.company_name})`,
+              ids: eq.idSet,
+              color: eq.exposure_type === "DIRECT_VICTIM" ? "#34D399" : "#F59E0B",
+            });
+            return;
+          }
+        }
+        activatePivot(b, s);
+      }
+    });
+
+    document.addEventListener("keydown", e => {
+      if (document.querySelector("dialog[open]")) return;
+      const tag = (document.activeElement && document.activeElement.tagName) || "";
+      if (e.key === "/" && tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "SELECT") {
+        e.preventDefault();
+        const si = document.getElementById("searchInput");
+        if (si) si.focus();
+      } else if (e.key === "Escape") {
+        const dd = document.getElementById("searchDropdown");
+        if (dd && !dd.hidden) hideSearchDropdown();
+        if (activeKeywordFilter || (document.getElementById("searchInput")?.value || "").trim()) {
+          clearKeywordFilter();
+        } else if (activePivot) {
+          clearPivot();
+        }
+      }
+    });
+
+
+    const briefDialog = document.getElementById("briefDialog");
+    function formatBriefCard(idx, t) {
+      const matchNames = (t.matched_profiles || []).map(id => {
+        const p = (DATA.profiles || []).find(x => x.id === id);
+        return p ? p.name : id;
+      });
+      const statusLabel = t.status === "CONFIRMED"
+        ? (t.category === "CCCS" ? "CONFIRMED (Canadian Cyber Centre)" : "CONFIRMED (Actively Exploited)")
+        : (t.status === "CLAIMED" ? "CLAIMED (Unverified Ransomware Leak)" : "REPORTED (Critical Advisory)");
+      const epssText = typeof t.epss_prob === "number" ? ` | EPSS Exploit Prob: ${t.epss_prob}% (${t.epss_percentile}th pct)` : "";
+      const out = [
+        `${idx}. ${t.title}`,
+        `   • Status:        ${statusLabel} [${t.severity}]${epssText}`,
+        `   • Affected:      ${t.affected_label || t.vendor}`,
+      ];
+      if (matchNames.length) {
+        out.push(`   • Watch Match:   ${matchNames.join(", ")}`);
+      }
+      out.push(`   • What Happened: ${t.summary}`);
+      out.push(`   • Action:        ${t.action}`);
+      out.push(`   • Region/Date:   ${t.country_name} • ${(t.published_at || "Recent").slice(0, 10)}`);
+      out.push(`   • Ref:           ${t.url}`);
+      return out.join("\n");
+    }
+
+    function buildExportedBriefText() {
+      const all = getFiltered();
+      const profObj = (DATA.profiles || []).find(x => x.id === activeProfile);
+      const profName = profObj ? profObj.name : "Global Watch";
+      const tlpSel = document.getElementById("briefTlpSelect");
+      const tlpLabel = tlpSel ? tlpSel.value : "TLP:GREEN";
+      const tlpNote = tlpLabel === "TLP:GREEN"
+        ? "Community/Partner distribution only (not for public release)."
+        : "Public OSINT release permitted.";
+      const kevCnt = all.filter(t => t.category === "KEV").length;
+      const cccsCnt = all.filter(t => t.category === "CCCS").length;
+      const icsCnt = all.filter(t => t.category === "ICS").length;
+      const secCnt = all.filter(t => t.category === "SEC_8K").length;
+      const tsxCnt = all.filter(t => t.category === "TSX_WIRE").length;
+      const rwCnt = all.filter(t => t.category === "RANSOMWARE").length;
+      const advCnt = all.filter(t => t.category === "ADVISORY").length;
+
+      const secConfirmed = all.filter(t => t.status === "CONFIRMED").slice(0, 6);
+      const secBreaches = all.filter(t => t.category === "RANSOMWARE" || t.category === "SEC_8K" || t.category === "TSX_WIRE").slice(0, 5);
+      const secAdvisories = all.filter(t => t.category === "ADVISORY").slice(0, 4);
+
+      const dateSel = document.getElementById("dateFilter");
+      const dateLabel = dateSel.options[dateSel.selectedIndex].text;
+      const aiBrief = DATA && DATA.daily_brief ? DATA.daily_brief : null;
+      const lines = [
+        `${tlpLabel} // GLOBAL CYBER WATCHTOWER — EXECUTIVE TEAM BRIEF`,
+        `Handling: ${tlpLabel} — ${tlpNote}`,
+        `Profile: ${profName} | Timeframe: ${dateLabel} | Generated: ${(DATA.generated_at_utc || "").slice(0, 16).replace("T", " ")} UTC`,
+        `Rollup: ${kevCnt} CISA KEV | ${cccsCnt} CCCS Canada | ${icsCnt} CISA ICS/OT | ${secCnt} SEC 8-K | ${tsxCnt} TSX Wire | ${rwCnt} Ransomware | ${advCnt} Advisories`,
+        `====================================================================`,
+      ];
+      if (aiBrief && (aiBrief.bluf || aiBrief.top_signal)) {
+        lines.push("", `BLUF: ${aiBrief.bluf || aiBrief.top_signal}`);
+        if (aiBrief.recommended_posture) lines.push(`POSTURE: ${aiBrief.recommended_posture}`);
+      }
+
+      let n = 1;
+      if (secConfirmed.length) {
+        lines.push("", "SECTION 1 — CONFIRMED & ACTIVELY EXPLOITED (IMMEDIATE REVIEW)", "--------------------------------------------------------------------");
+        secConfirmed.forEach(t => { lines.push(formatBriefCard(n++, t), ""); });
+      }
+      if (secBreaches.length) {
+        lines.push("SECTION 2 — COMPANY BREACHES, FILINGS & RANSOMWARE CLAIMS", "--------------------------------------------------------------------");
+        secBreaches.forEach(t => { lines.push(formatBriefCard(n++, t), ""); });
+      }
+      if (secAdvisories.length) {
+        lines.push("SECTION 3 — CRITICAL SOFTWARE & SUPPLY-CHAIN ADVISORIES", "--------------------------------------------------------------------");
+        secAdvisories.forEach(t => { lines.push(formatBriefCard(n++, t), ""); });
+      }
+      lines.push(`--------------------------------------------------------------------`, `${tlpLabel} // INFORMATIONAL OSINT ONLY`);
+      return lines.join("\n");
+    }
+
+    document.getElementById("briefTlpSelect").addEventListener("change", e => {
+      const val = e.target.value;
+      const badge = document.getElementById("briefExportTlpBadge");
+      if (badge) {
+        badge.textContent = val;
+        badge.className = `tlp-badge ${val === "TLP:GREEN" ? "tlp-green" : "tlp-clear"}`;
+      }
+      document.getElementById("briefText").value = buildExportedBriefText();
+    });
+
+    document.getElementById("btnBrief").addEventListener("click", () => {
+      document.getElementById("briefText").value = buildExportedBriefText();
+      briefDialog.showModal();
+    });
+    document.getElementById("btnCopyBrief").addEventListener("click", async e => {
+      await navigator.clipboard.writeText(document.getElementById("briefText").value);
+      e.target.textContent = "Copied!";
+      setTimeout(() => { e.target.textContent = "Copy Brief"; }, 1500);
+    });
+
+    document.getElementById("btnBriefToggle").addEventListener("click", e => {
+      const body = document.getElementById("dailyBriefBody");
+      const btn = e.currentTarget;
+      const hide = !body.hidden;
+      body.hidden = hide;
+      btn.setAttribute("aria-expanded", String(!hide));
+      document.getElementById("briefChevron").innerHTML = hide ? "&#9656;" : "&#9662;";
+    });
+
+    function jumpToThreatById(id) {
+      const t = THREAT_BY_ID.get(id);
+      if (!t) return;
+      if (activePivot) clearPivot();
+      activeProfile = "ALL";
+      activeCategory = "ALL";
+      activeHours = "ALL";
+      searchQuery = "";
+      document.getElementById("catFilter").value = "ALL";
+      document.getElementById("dateFilter").value = "ALL";
+      document.getElementById("searchInput").value = "";
+      renderProfiles();
+      selectedId = t.id;
+      refreshView(false);
+      if (map) {
+        map.flyTo({ center: [Number(t.lon || 0), Number(t.lat || 0)], zoom: 4.5, duration: povAnimMs() });
+      }
+      selectThreat(t);
+    }
+
+    function renderLinkedText(el, text) {
+      if (!el) return;
+      el.innerHTML = "";
+      const raw = String(text || "");
+      const parts = raw.split(/(\[[A-Za-z0-9._-]+\])/g);
+      for (const part of parts) {
+        const m = part.match(/^\[([A-Za-z0-9._-]+)\]$/);
+        if (m && THREAT_BY_ID.has(m[1])) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "brief-inline-cite";
+          btn.textContent = m[1];
+          btn.title = "Inspect linked threat on map";
+          btn.addEventListener("click", () => jumpToThreatById(m[1]));
+          el.appendChild(btn);
+        } else {
+          el.appendChild(document.createTextNode(part));
+        }
+      }
+    }
+
+    function renderWallboardOverlay() {
+      const overlay = document.getElementById("wallboardOverlay");
+      if (!overlay) return;
+      const brief = DATA && DATA.daily_brief ? DATA.daily_brief : null;
+      const blufEl = document.getElementById("wbBlufText");
+      if (blufEl) {
+        blufEl.textContent = (brief && (brief.bluf || brief.top_signal)) || "Live global cyber situational awareness telemetry.";
+      }
+      const listEl = document.getElementById("wbAlertsList");
+      if (!listEl) return;
+      listEl.innerHTML = "";
+      const topAlerts = getFiltered()
+        .filter(t => t.severity === "CRITICAL" || t.status === "CONFIRMED")
+        .slice(0, 5);
+      for (const t of topAlerts) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "wb-alert-btn";
+        btn.innerHTML = `<span class="badge ${escapeHtml(t.status)}" style="margin-right:6px;">${escapeHtml(t.status)}</span>` +
+          `<span class="badge ${escapeHtml(t.severity)}" style="margin-right:6px;">${escapeHtml(t.severity)}</span>` +
+          `<strong>${escapeHtml(t.source)}:</strong> ${escapeHtml(t.title)}`;
+        btn.addEventListener("click", () => {
+          if (map) {
+            map.flyTo({ center: [Number(t.lon || 0), Number(t.lat || 0)], zoom: 4.5, duration: povAnimMs() });
+          }
+          selectThreat(t);
+        });
+        listEl.appendChild(btn);
+      }
+    }
+
+    function toggleWallboard(forceState) {
+      const next = typeof forceState === "boolean" ? forceState : !document.body.classList.contains("wallboard-mode");
+      document.body.classList.toggle("wallboard-mode", next);
+      const btn = document.getElementById("btnWallboard");
+      if (btn) btn.setAttribute("aria-pressed", String(next));
+      const overlay = document.getElementById("wallboardOverlay");
+      if (overlay) {
+        overlay.hidden = !next;
+        if (next) renderWallboardOverlay();
+      }
+      if (typeof announce === "function") {
+        announce(next ? "Wallboard briefing mode enabled. Press Escape to exit." : "Wallboard briefing mode exited.");
+      }
+      requestAnimationFrame(() => { if (map) map.resize(); });
+    }
+
+    document.getElementById("btnWallboard").addEventListener("click", () => toggleWallboard());
+    document.getElementById("btnWallboardExit").addEventListener("click", () => {
+      toggleWallboard(false);
+      document.getElementById("btnWallboard").focus();
+    });
+    document.addEventListener("keydown", e => {
+      if (e.key === "Escape" && document.body.classList.contains("wallboard-mode")) {
+        if (!document.querySelector("dialog[open]")) {
+          e.preventDefault();
+          toggleWallboard(false);
+          document.getElementById("btnWallboard").focus();
+        }
+      }
+    });
+
+    function renderDailyBrief() {
+      const card = document.getElementById("dailyBriefCard");
+      const brief = DATA && DATA.daily_brief ? DATA.daily_brief : null;
+      if (!brief || !brief.headline) {
+        card.hidden = true;
+        return;
+      }
+      card.hidden = false;
+      const staleEl = document.getElementById("briefStaleBadge");
+      if (staleEl) staleEl.hidden = brief.stale !== true;
+      document.getElementById("briefHeadline").textContent = brief.headline || "";
+      renderLinkedText(document.getElementById("briefBluf"), brief.bluf || brief.top_signal || "");
+      renderLinkedText(document.getElementById("briefSituation"), brief.situation || brief.confirmed_vs_claimed || "");
+      renderLinkedText(document.getElementById("briefOpsImpact"), brief.operational_impact || brief.vendor_focus || "");
+      const fiveEyesRow = document.getElementById("briefFiveEyesRow");
+      const fiveEyesEl = document.getElementById("briefFiveEyes");
+      if (brief.five_eyes_ot_exposure) {
+        fiveEyesRow.hidden = false;
+        renderLinkedText(fiveEyesEl, brief.five_eyes_ot_exposure);
+      } else {
+        fiveEyesRow.hidden = true;
+      }
+      const postureRow = document.getElementById("briefPostureRow");
+      const postureEl = document.getElementById("briefPosture");
+      if (brief.recommended_posture) {
+        postureRow.hidden = false;
+        renderLinkedText(postureEl, brief.recommended_posture);
+      } else {
+        postureRow.hidden = true;
+      }
+      if (document.body.classList.contains("wallboard-mode")) renderWallboardOverlay();
+
+      const citedWrap = document.getElementById("briefCitedList");
+      citedWrap.innerHTML = "";
+      const cited = Array.isArray(brief.cited_ids) ? brief.cited_ids : [];
+      for (const cid of cited) {
+        if (!THREAT_BY_ID.has(cid)) continue;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "brief-cite-btn";
+        btn.textContent = cid;
+        btn.title = "Inspect linked threat on map";
+        btn.addEventListener("click", () => jumpToThreatById(cid));
+        citedWrap.appendChild(btn);
+      }
+    }
+
+    function stixDeterministicUuid(seed) {
+      let h1 = 0x811c9dc5;
+      let h2 = 0x9e3779b9;
+      const s = String(seed || "watchtower");
+      for (let i = 0; i < s.length; i++) {
+        const c = s.charCodeAt(i);
+        h1 = Math.imul(h1 ^ c, 0x01000193) >>> 0;
+        h2 = Math.imul(h2 ^ (c + i), 0x85ebca6b) >>> 0;
+      }
+      const hex = (h1.toString(16).padStart(8, "0") + h2.toString(16).padStart(8, "0")).repeat(2).slice(0, 32);
+      return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+    }
+
+    function buildStix21Bundle(threats, tlpLevel = "TLP:CLEAR") {
+      const nowIso = new Date().toISOString();
+      const isGreen = String(tlpLevel).toUpperCase() === "TLP:GREEN";
+      const markingId = isGreen
+        ? "marking-definition--bab4a63c-aed9-4cf5-a766-dfca5abac2bb"
+        : "marking-definition--94868c89-83c2-464b-929b-a1a8aa3c8487";
+      const identityId = "identity--6f7a9c2e-5f44-4c6a-9a1d-7e9a3d5f1001";
+      const objects = [
+        {
+          type: "identity",
+          spec_version: "2.1",
+          id: identityId,
+          created: "2026-01-01T00:00:00.000Z",
+          modified: "2026-01-01T00:00:00.000Z",
+          name: "Global Cyber Watchtower OSINT",
+          identity_class: "organization",
+        },
+        {
+          type: "marking-definition",
+          spec_version: "2.1",
+          id: markingId,
+          created: "2022-10-01T00:00:00.000Z",
+          name: isGreen ? "TLP:GREEN" : "TLP:CLEAR",
+          definition_type: "tlp",
+          definition: { tlp: isGreen ? "green" : "clear" },
+        },
+      ];
+      const seenObjIds = new Set(objects.map(o => o.id));
+      const IPV4_RE = /\b(?:(?:25[0-5]|2[0-4]\d|[01]?\d\d?)\.){3}(?:25[0-5]|2[0-4]\d|[01]?\d\d?)\b/g;
+
+      for (const t of (threats || [])) {
+        const pub = t.published_at ? new Date(t.published_at).toISOString() : nowIso;
+        const reportRefs = [];
+        const cve = String(t.cve || "").toUpperCase();
+        if (/^CVE-\d{4}-\d{4,}$/.test(cve)) {
+          const vId = `vulnerability--${stixDeterministicUuid(cve)}`;
+          reportRefs.push(vId);
+          if (!seenObjIds.has(vId)) {
+            seenObjIds.add(vId);
+            objects.push({
+              type: "vulnerability",
+              spec_version: "2.1",
+              id: vId,
+              created: pub,
+              modified: pub,
+              created_by_ref: identityId,
+              object_marking_refs: [markingId],
+              name: cve,
+              description: t.summary || t.title || cve,
+              external_references: [{ source_name: "cve", external_id: cve }],
+            });
+          }
+        }
+        const hay = `${t.title || ""} ${t.summary || ""} ${t.affected_label || ""}`;
+        const ips = [...new Set(hay.match(IPV4_RE) || [])].slice(0, 5);
+        for (const ip of ips) {
+          const iId = `indicator--${stixDeterministicUuid(`ipv4:${ip}`)}`;
+          reportRefs.push(iId);
+          if (!seenObjIds.has(iId)) {
+            seenObjIds.add(iId);
+            objects.push({
+              type: "indicator",
+              spec_version: "2.1",
+              id: iId,
+              created: pub,
+              modified: pub,
+              created_by_ref: identityId,
+              object_marking_refs: [markingId],
+              name: `Observed IPv4 ${ip}`,
+              pattern: `[ipv4-addr:value = '${ip}']`,
+              pattern_type: "stix",
+              valid_from: pub,
+              indicator_types: ["malicious-activity"],
+            });
+          }
+        }
+        if (t.url && /^https?:\/\//i.test(t.url)) {
+          const uId = `indicator--${stixDeterministicUuid(`url:${t.url}`)}`;
+          reportRefs.push(uId);
+          if (!seenObjIds.has(uId)) {
+            seenObjIds.add(uId);
+            const safeUrl = String(t.url).replace(/'/g, "\\'");
+            objects.push({
+              type: "indicator",
+              spec_version: "2.1",
+              id: uId,
+              created: pub,
+              modified: pub,
+              created_by_ref: identityId,
+              object_marking_refs: [markingId],
+              name: `${t.source || "OSINT"} Reference URL`,
+              pattern: `[url:value = '${safeUrl}']`,
+              pattern_type: "stix",
+              valid_from: pub,
+              indicator_types: ["anomalous-activity"],
+            });
+          }
+        }
+        const repId = `report--${stixDeterministicUuid(`report:${t.id}`)}`;
+        if (!seenObjIds.has(repId)) {
+          seenObjIds.add(repId);
+          const labels = [t.category, t.status, t.severity, ...(t.sector_tags || []), ...(t.attack_tactics || [])]
+            .filter(Boolean)
+            .map(v => String(v));
+          objects.push({
+            type: "report",
+            spec_version: "2.1",
+            id: repId,
+            created: pub,
+            modified: pub,
+            created_by_ref: identityId,
+            object_marking_refs: [markingId],
+            name: `${t.id}: ${t.title || "Cyber Incident"}`,
+            description: t.summary || t.title || "",
+            report_types: ["threat-report"],
+            published: pub,
+            labels,
+            object_refs: reportRefs.length ? reportRefs : [identityId],
+            external_references: t.url ? [{ source_name: t.source || "Watchtower", external_id: t.id, url: t.url }] : [],
+          });
+        }
+      }
+      return {
+        type: "bundle",
+        id: `bundle--${stixDeterministicUuid(`bundle:${nowIso}:${(threats || []).length}`)}`,
+        objects,
+      };
+    }
+
+    function buildIocCsv(threats, tlpLevel = "TLP:CLEAR") {
+      const csvEsc = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+      const rows = [["threat_id", "tlp", "indicator_type", "indicator_value", "severity", "status", "source", "country", "published_at", "reference_url"].join(",")];
+      const IPV4_RE = /\b(?:(?:25[0-5]|2[0-4]\d|[01]?\d\d?)\.){3}(?:25[0-5]|2[0-4]\d|[01]?\d\d?)\b/g;
+      for (const t of (threats || [])) {
+        const base = [t.id, tlpLevel, "", "", t.severity, t.status, t.source, t.country_code || "", (t.published_at || "").slice(0, 10), t.url || ""];
+        let emitted = false;
+        const cve = String(t.cve || "").toUpperCase();
+        if (/^CVE-\d{4}-\d{4,}$/.test(cve)) {
+          const r = [...base]; r[2] = "cve"; r[3] = cve;
+          rows.push(r.map(csvEsc).join(","));
+          emitted = true;
+        }
+        const ips = [...new Set((`${t.title || ""} ${t.summary || ""}`).match(IPV4_RE) || [])].slice(0, 5);
+        for (const ip of ips) {
+          const r = [...base]; r[2] = "ipv4-addr"; r[3] = ip;
+          rows.push(r.map(csvEsc).join(","));
+          emitted = true;
+        }
+        for (const tk of (t.tickers || [])) {
+          const r = [...base]; r[2] = "equity-ticker"; r[3] = tk;
+          rows.push(r.map(csvEsc).join(","));
+          emitted = true;
+        }
+        if (!emitted && t.url) {
+          const r = [...base]; r[2] = "url"; r[3] = t.url;
+          rows.push(r.map(csvEsc).join(","));
+        }
+      }
+      return rows.join("\n");
+    }
+
+    function downloadExportFile(filename, content, mimeType) {
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function renderPrintBlufSheet() {
+      const sheet = document.getElementById("printBlufSheet");
+      if (!sheet) return;
+      const brief = DATA && DATA.daily_brief ? DATA.daily_brief : {};
+      const ts = (DATA.generated_at_utc || new Date().toISOString()).slice(0, 16).replace("T", " ") + " UTC";
+      const cited = Array.isArray(brief.cited_ids) ? brief.cited_ids.join(", ") : "None";
+      sheet.innerHTML = `
+        <h1>GLOBAL CYBER WATCHTOWER &mdash; COMMAND BLUF BRIEFING</h1>
+        <div class="p-meta">Handling: <strong>TLP:CLEAR</strong> &bull; Generated: ${escapeHtml(ts)} &bull; Source: Informational OSINT Only</div>
+        <div class="p-sec"><strong>HEADLINE:</strong> ${escapeHtml(brief.headline || "Global Cyber Situational Awareness")}</div>
+        <div class="p-sec"><strong>BLUF:</strong> ${escapeHtml(brief.bluf || brief.top_signal || "")}</div>
+        <div class="p-sec"><strong>SITUATION:</strong> ${escapeHtml(brief.situation || brief.confirmed_vs_claimed || "")}</div>
+        <div class="p-sec"><strong>OPERATIONAL IMPACT:</strong> ${escapeHtml(brief.operational_impact || brief.vendor_focus || "")}</div>
+        <div class="p-sec"><strong>FIVE EYES / OT EXPOSURE:</strong> ${escapeHtml(brief.five_eyes_ot_exposure || "")}</div>
+        <div class="p-sec"><strong>RECOMMENDED POSTURE:</strong> ${escapeHtml(brief.recommended_posture || "")}</div>
+        <div class="p-sec"><strong>CITED SOURCES:</strong> ${escapeHtml(cited)}</div>
+      `;
+    }
+
+    document.getElementById("btnIncStix").addEventListener("click", () => {
+      if (!currentThreat) return;
+      const bundle = buildStix21Bundle([currentThreat], "TLP:CLEAR");
+      downloadExportFile(`watchtower-${currentThreat.id}-stix21.json`, JSON.stringify(bundle, null, 2), "application/stix+json");
+    });
+    document.getElementById("btnIncCsv").addEventListener("click", () => {
+      if (!currentThreat) return;
+      const csv = buildIocCsv([currentThreat], "TLP:CLEAR");
+      downloadExportFile(`watchtower-${currentThreat.id}-iocs.csv`, csv, "text/csv;charset=utf-8");
+    });
+    document.getElementById("btnBriefStix").addEventListener("click", () => {
+      const tlpSel = document.getElementById("briefTlpSelect");
+      const tlp = tlpSel ? tlpSel.value : "TLP:GREEN";
+      const items = getFiltered().slice(0, 25);
+      const bundle = buildStix21Bundle(items, tlp);
+      downloadExportFile("watchtower-brief-stix21.json", JSON.stringify(bundle, null, 2), "application/stix+json");
+    });
+    document.getElementById("btnBriefCsv").addEventListener("click", () => {
+      const tlpSel = document.getElementById("briefTlpSelect");
+      const tlp = tlpSel ? tlpSel.value : "TLP:GREEN";
+      const items = getFiltered().slice(0, 40);
+      const csv = buildIocCsv(items, tlp);
+      downloadExportFile("watchtower-brief-iocs.csv", csv, "text/csv;charset=utf-8");
+    });
+    document.getElementById("btnPrintBluf").addEventListener("click", () => {
+      renderPrintBlufSheet();
+      window.print();
+    });
+    document.getElementById("btnWbPrint").addEventListener("click", () => {
+      renderPrintBlufSheet();
+      window.print();
+    });
+
+    // AI Threat Analyst Drawer (POST /api/ask)
+    const askAiDrawer = document.getElementById("askAiDrawer");
+    const btnAskAi = document.getElementById("btnAskAi");
+    const askAiInput = document.getElementById("askAiInput");
+    const askAiStatus = document.getElementById("askAiStatus");
+    const askAiResult = document.getElementById("askAiResult");
+    const btnAskApplyFilters = document.getElementById("btnAskApplyFilters");
+    let lastSuggestedFilters = null;
+
+    function toggleAskAiDrawer(forceOpen) {
+      const open = typeof forceOpen === "boolean" ? forceOpen : askAiDrawer.hidden;
+      askAiDrawer.hidden = !open;
+      btnAskAi.setAttribute("aria-expanded", String(open));
+      if (open) setTimeout(() => askAiInput.focus(), 20);
+    }
+
+    btnAskAi.addEventListener("click", () => toggleAskAiDrawer());
+    document.getElementById("btnAskAiClose").addEventListener("click", () => {
+      toggleAskAiDrawer(false);
+      btnAskAi.focus();
+    });
+    document.addEventListener("keydown", e => {
+      if (e.key === "Escape" && !askAiDrawer.hidden && !document.querySelector("dialog[open]")) {
+        e.preventDefault();
+        toggleAskAiDrawer(false);
+        btnAskAi.focus();
+      }
+    });
+
+    async function runAskAiQuery(q) {
+      const query = String(q || "").trim();
+      if (!query) return;
+      askAiStatus.className = "ask-ai-status";
+      askAiStatus.textContent = "Analyzing live D1 threat records...";
+      askAiResult.hidden = true;
+      btnAskApplyFilters.hidden = true;
+      lastSuggestedFilters = null;
+      try {
+        const resp = await fetch("/api/ask", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({ query }),
+        });
+        const data = await resp.json();
+        if (!resp.ok || !data.ok) {
+          throw new Error(data.error || `HTTP ${resp.status}`);
+        }
+        askAiStatus.textContent = `Answered via ${data.model_id || "Workers AI"}`;
+        askAiResult.hidden = false;
+        renderLinkedText(document.getElementById("askAiAnswer"), data.answer || "");
+        const citedWrap = document.getElementById("askAiCitedList");
+        citedWrap.innerHTML = "";
+        for (const cid of (Array.isArray(data.cited_ids) ? data.cited_ids : [])) {
+          if (!THREAT_BY_ID.has(cid)) continue;
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "brief-cite-btn";
+          b.textContent = cid;
+          b.addEventListener("click", () => jumpToThreatById(cid));
+          citedWrap.appendChild(b);
+        }
+        if (data.suggested_filters && typeof data.suggested_filters === "object") {
+          lastSuggestedFilters = data.suggested_filters;
+          btnAskApplyFilters.hidden = false;
+        }
+      } catch (err) {
+        askAiStatus.className = "ask-ai-status is-err";
+        askAiStatus.textContent = `Unable to answer: ${err instanceof Error ? err.message : String(err)}`;
+      }
+    }
+
+    document.getElementById("askAiForm").addEventListener("submit", e => {
+      e.preventDefault();
+      runAskAiQuery(askAiInput.value);
+    });
+    document.querySelectorAll(".ask-ai-sample").forEach(btn => {
+      btn.addEventListener("click", () => {
+        askAiInput.value = btn.dataset.q || "";
+        runAskAiQuery(askAiInput.value);
+      });
+    });
+    btnAskApplyFilters.addEventListener("click", () => {
+      if (!lastSuggestedFilters) return;
+      const sf = lastSuggestedFilters;
+      if (typeof sf.fvey === "boolean") activeFveyOnly = sf.fvey;
+      if (typeof sf.sector === "string") activeSector = sf.sector;
+      if (typeof sf.scope === "string") activeProfile = sf.scope;
+      if (typeof sf.search === "string") {
+        activeKeywordFilter = sf.search;
+        const si = document.getElementById("searchInput");
+        if (si) si.value = sf.search;
+      }
+      renderProfiles();
+      renderFveySectorBar();
+      refreshView(true);
+      askAiStatus.textContent = "Filters applied to globe and threat feed.";
+    });
+
+    function renderSyncFooter() {
+      const pill = document.getElementById("syncFooterPill");
+      if (!pill) return;
+      const tsRaw = DATA.updated_at || DATA.generated_at_utc || "";
+      const timeStr = tsRaw ? `${tsRaw.slice(11, 16)} UTC` : "Pending";
+      const statsEntries = Object.values(DATA.feed_stats || {});
+      const okCnt = typeof DATA.feeds_ok_count === "number" && DATA.feeds_total_count > 0
+        ? DATA.feeds_ok_count
+        : statsEntries.filter(v => Number(v) > 0).length;
+      const totalCnt = typeof DATA.feeds_total_count === "number" && DATA.feeds_total_count > 0
+        ? DATA.feeds_total_count
+        : (statsEntries.length || 7);
+      pill.textContent = tsRaw ? `Synced ${timeStr} · ${okCnt}/${totalCnt} feeds` : "Authentication required";
+
+      const ageMs = tsRaw ? (Date.now() - Date.parse(tsRaw)) : NaN;
+      const isCached = Boolean(DATA.daily_brief && DATA.daily_brief.stale) || (Number.isFinite(ageMs) && ageMs > 6 * 3600 * 1000);
+      const syncLabel = !tsRaw
+        ? "Sync: Pending"
+        : (isCached ? `Cached Snapshot (${timeStr})` : `Last Synced ${timeStr}`);
+      for (const id of ["syncCachePill", "wbSyncPill"]) {
+        const el = document.getElementById(id);
+        if (!el) continue;
+        el.textContent = syncLabel;
+        el.classList.toggle("is-cached", Boolean(tsRaw && isCached));
+        el.classList.toggle("is-live", Boolean(tsRaw && !isCached));
+      }
+    }
+
+    function hydrateSnapshot(snap) {
+      DATA = snap || DATA;
+      PIVOT_INDEX = DATA.pivot_index || { cves: {}, suppliers: {}, companies: {}, actors: {}, tickers: {} };
+      GEO_STATS = DATA.geo_stats || null;
+      (DATA.threats || []).forEach(t => { t._searchBlob = buildSearchBlob(t); });
+      THREAT_BY_ID = new Map((DATA.threats || []).map(t => [t.id, t]));
+      REF_NOW_MS = Math.max(Date.now(), Date.parse(DATA.generated_at_utc || "") || 0);
+      activePivot = null;
+      activeKeywordFilter = "";
+      searchQuery = "";
+      hideSearchDropdown();
+      const kwBar = document.getElementById("keywordFilterBar");
+      if (kwBar) kwBar.hidden = true;
+      const pBanner = document.getElementById("pivotBanner");
+      if (pBanner) pBanner.hidden = true;
+      recomputeQuickData();
+      populateEntityQuickSelect();
+      renderFveySectorBar();
+      renderQuickChips();
+      populateAreaSelect();
+      renderAreaStats(activeAreaKey, false);
+      renderProfiles();
+      renderDailyBrief();
+      renderSyncFooter();
+      refreshView(false);
+    }
+
+    async function loadSnapshot() {
+      try {
+        const resp = await fetch("/api/snapshot", { credentials: "same-origin" });
+        if (resp.status === 401) {
+          renderSyncFooter();
+          if (!pinDialog.open) pinDialog.showModal();
+          return false;
+        }
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const snap = await resp.json();
+        if (pinDialog.open) pinDialog.close();
+        hydrateSnapshot(snap);
+        return true;
+      } catch (err) {
+        console.error("Failed loading snapshot", err);
+        return false;
+      }
+    }
+
+    initGlobe();
+    loadSnapshot();
+  </script>
+</body>
+</html>
